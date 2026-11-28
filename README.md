@@ -38,7 +38,7 @@ _Coming in a later phase._
 | ----- | ----- | ------ |
 | 0 | Repository bootstrap | Done |
 | 1 | Backend skeleton | Done |
-| 2 | CPCB NAQI math | Pending |
+| 2 | CPCB NAQI math | Done |
 | 3 | AQI fallback chain | Pending |
 | 4 | Gemini advice | Pending |
 | 5 | `/api/analyze` endpoint | Pending |
