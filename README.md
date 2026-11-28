@@ -37,7 +37,7 @@ _Coming in a later phase._
 | Phase | Scope | Status |
 | ----- | ----- | ------ |
 | 0 | Repository bootstrap | Done |
-| 1 | Backend skeleton | Pending |
+| 1 | Backend skeleton | Done |
 | 2 | CPCB NAQI math | Pending |
 | 3 | AQI fallback chain | Pending |
 | 4 | Gemini advice | Pending |
