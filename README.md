@@ -40,7 +40,7 @@ _Coming in a later phase._
 | 1 | Backend skeleton | Done |
 | 2 | CPCB NAQI math | Done |
 | 3 | AQI fallback chain | Done |
-| 4 | Gemini advice | Pending |
+| 4 | Gemini advice | Done |
 | 5 | `/api/analyze` endpoint | Pending |
 | 6 | Frontend scaffold | Pending |
 | 7 | Intake form | Pending |

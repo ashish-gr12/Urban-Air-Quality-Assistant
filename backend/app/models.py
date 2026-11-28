@@ -2,7 +2,13 @@
 
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 
 class Persona(str, Enum):
@@ -48,3 +54,46 @@ class AnalyzeRequest(BaseModel):
         if not value.strip():
             raise ValueError("city must not be blank")
         return value
+
+
+class RoutineSlot(str, Enum):
+    """The three parts of the day covered by the routine planner."""
+
+    morning = "Morning"
+    midday = "Midday"
+    evening = "Evening"
+
+
+class RoutineSwap(BaseModel):
+    """One time-of-day routine substitution."""
+
+    time_of_day: RoutineSlot
+    original: str = Field(..., min_length=1, max_length=400)
+    swap: str = Field(..., min_length=1, max_length=400)
+    reason: str = Field(..., min_length=1, max_length=400)
+
+
+class ImpactJustification(BaseModel):
+    """Why a recommendation matters for the user's exposure."""
+
+    recommendation: str = Field(..., min_length=1, max_length=400)
+    why: str = Field(..., min_length=1, max_length=600)
+
+
+class Advice(BaseModel):
+    """Structured smog advice returned by Gemini (or the rule-based fallback)."""
+
+    summary: str = Field(..., min_length=1, max_length=1200)
+    outdoor_recommendations: list[str] = Field(..., min_length=1, max_length=8)
+    indoor_hacks: list[str] = Field(..., min_length=1, max_length=8)
+    routine_planner: list[RoutineSwap] = Field(..., min_length=3, max_length=3)
+    impact_justifications: list[ImpactJustification] = Field(..., min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def routine_planner_covers_all_slots(self) -> "Advice":
+        slots = {item.time_of_day for item in self.routine_planner}
+        if slots != set(RoutineSlot):
+            raise ValueError(
+                "routine_planner must include Morning, Midday, and Evening exactly once"
+            )
+        return self
