@@ -10,6 +10,8 @@ from pydantic import (
     model_validator,
 )
 
+from .naqi import AqiCategory
+
 
 class Persona(str, Enum):
     """Lifestyle personas used to tailor recommendations."""
@@ -97,3 +99,49 @@ class Advice(BaseModel):
                 "routine_planner must include Morning, Midday, and Evening exactly once"
             )
         return self
+
+
+class LocationInfo(BaseModel):
+    """Echo of the requested location."""
+
+    city: str
+    lat: float
+    lon: float
+
+
+class AqiInfo(BaseModel):
+    """Normalized air-quality reading plus its CPCB classification."""
+
+    pm25: float
+    naqi: int
+    category: AqiCategory
+    station: str
+    timestamp: str
+    source: str
+    source_url: str
+
+
+class AttemptInfo(BaseModel):
+    """One tier's outcome in the fallback chain."""
+
+    provider: str
+    status: str
+    detail: str | None = None
+
+
+class AnalyzeMeta(BaseModel):
+    """Provenance and diagnostics for an analysis response."""
+
+    fallback_used: bool
+    attempts: list[AttemptInfo]
+    generated_by: str
+    fallback_reason: str | None = None
+
+
+class AnalyzeResponse(BaseModel):
+    """Full response returned by ``POST /api/analyze``."""
+
+    location: LocationInfo
+    aqi: AqiInfo
+    advice: Advice
+    meta: AnalyzeMeta
