@@ -146,6 +146,8 @@ class AnalyzeMeta(BaseModel):
 
     fallback_used: bool
     attempts: list[AttemptInfo]
+    aqi_cached: bool = False
+    advice_cached: bool = False
     llm_attempts: list[AttemptInfo]
     llm_fallback_used: bool
     llm_failure_reason: str | None = None

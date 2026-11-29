@@ -92,7 +92,7 @@ def test_groq_success_is_primary() -> None:
     groq = FakeClient(content=report.model_dump_json())
     openrouter = FakeClient(error=AssertionError("fallback must not be called"))
 
-    result, provider, attempts = llm_service.generate_smog_report_detailed(
+    result, provider, attempts, cached = llm_service.generate_smog_report_detailed(
         "prompt", settings=make_settings(), clients={"groq": groq, "openrouter": openrouter}
     )
 
@@ -111,7 +111,7 @@ def test_groq_rate_limit_falls_back_to_openrouter() -> None:
     groq = FakeClient(error=FakeStatusError(429))
     openrouter = FakeClient(content=sample_report().model_dump_json())
 
-    result, provider, attempts = llm_service.generate_smog_report_detailed(
+    result, provider, attempts, cached = llm_service.generate_smog_report_detailed(
         "prompt", settings=make_settings(), clients={"groq": groq, "openrouter": openrouter}
     )
 
@@ -128,7 +128,7 @@ def test_groq_timeout_falls_back_to_openrouter() -> None:
     groq = FakeClient(error=TimeoutError())
     openrouter = FakeClient(content=sample_report().model_dump_json())
 
-    _, provider, attempts = llm_service.generate_smog_report_detailed(
+    _, provider, attempts, cached = llm_service.generate_smog_report_detailed(
         "prompt", settings=make_settings(), clients={"groq": groq, "openrouter": openrouter}
     )
 
@@ -142,7 +142,7 @@ def test_invalid_json_falls_back_to_openrouter() -> None:
     groq = FakeClient(content="not-json")
     openrouter = FakeClient(content=sample_report().model_dump_json())
 
-    _, provider, attempts = llm_service.generate_smog_report_detailed(
+    _, provider, attempts, cached = llm_service.generate_smog_report_detailed(
         "prompt", settings=make_settings(), clients={"groq": groq, "openrouter": openrouter}
     )
 
@@ -156,7 +156,7 @@ def test_empty_content_falls_back_to_openrouter() -> None:
     groq = FakeClient(content="")
     openrouter = FakeClient(content=sample_report().model_dump_json())
 
-    _, provider, attempts = llm_service.generate_smog_report_detailed(
+    _, provider, attempts, cached = llm_service.generate_smog_report_detailed(
         "prompt", settings=make_settings(), clients={"groq": groq, "openrouter": openrouter}
     )
 
@@ -169,7 +169,7 @@ def test_empty_content_falls_back_to_openrouter() -> None:
 def test_missing_groq_key_is_skipped() -> None:
     openrouter = FakeClient(content=sample_report().model_dump_json())
 
-    _, provider, attempts = llm_service.generate_smog_report_detailed(
+    _, provider, attempts, cached = llm_service.generate_smog_report_detailed(
         "prompt",
         settings=make_settings(groq_api_key=None),
         clients={"openrouter": openrouter},
@@ -233,7 +233,7 @@ def test_default_clients_use_groq_base_url(monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setattr(llm_service, "OpenAI", lambda **kwargs: FactoryClient(**kwargs))
 
-    _, provider = llm_service.generate_smog_report("prompt", settings=make_settings())
+    _, provider, _ = llm_service.generate_smog_report("prompt", settings=make_settings())
 
     assert provider == "groq"
     assert created[0]["base_url"] == "https://api.groq.com/openai/v1"
@@ -251,10 +251,11 @@ def test_default_clients_use_openrouter_base_url(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr(llm_service, "OpenAI", lambda **kwargs: FactoryClient(**kwargs))
 
-    _, provider = llm_service.generate_smog_report(
+    _, provider, _ = llm_service.generate_smog_report(
         "prompt", settings=make_settings(groq_api_key=None)
     )
 
     assert provider == "openrouter"
     assert created[0]["base_url"] == "https://openrouter.ai/api/v1"
     assert created[0]["api_key"] == "openrouter-key"
+

@@ -107,10 +107,10 @@ def patch_llm(
     resolved_report = report or sample_report()
     resolved_attempts = attempts or [AttemptInfo(provider=provider, status="ok")]
 
-    def fake_generate(*args: object, **kwargs: object) -> tuple[SmogReport, str, list[AttemptInfo]]:
+    def fake_generate(*args: object, **kwargs: object) -> tuple[SmogReport, str, list[AttemptInfo], bool]:
         if error is not None:
             raise error
-        return resolved_report, provider, resolved_attempts
+        return resolved_report, provider, resolved_attempts, False
 
     monkeypatch.setattr(llm_service, "generate_smog_report_detailed", fake_generate)
 
@@ -143,6 +143,7 @@ def test_analyze_happy_path(client: TestClient, monkeypatch: pytest.MonkeyPatch)
     assert body["llm_provider"] == "groq"
 
     assert body["meta"]["fallback_used"] is False
+    assert body["meta"]["aqi_cached"] is False
     assert body["meta"]["attempts"] == [
         {"provider": "openaq", "status": "ok", "detail": None}
     ]
@@ -150,6 +151,7 @@ def test_analyze_happy_path(client: TestClient, monkeypatch: pytest.MonkeyPatch)
         {"provider": "groq", "status": "ok", "detail": None}
     ]
     assert body["meta"]["llm_fallback_used"] is False
+    assert body["meta"]["advice_cached"] is False
     assert body["meta"]["llm_failure_reason"] is None
 
 
@@ -187,6 +189,7 @@ def test_analyze_reports_fallback_metadata(
         {"provider": "openrouter", "status": "ok", "detail": None},
     ]
     assert meta["llm_fallback_used"] is True
+    assert meta["advice_cached"] is False
     assert meta["llm_failure_reason"] is None
 
 
@@ -213,6 +216,7 @@ def test_analyze_uses_rule_based_report_when_all_llms_fail(
     assert body["llm_provider"] == "rule-based"
     assert len(body["recommendations"]["routine_planner"]) == 3
     assert body["meta"]["llm_fallback_used"] is True
+    assert body["meta"]["advice_cached"] is False
     assert "All LLM providers failed" in body["meta"]["llm_failure_reason"]
     assert [attempt["status"] for attempt in body["meta"]["llm_attempts"]] == [
         "failed",

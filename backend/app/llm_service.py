@@ -12,8 +12,11 @@ fall back to the deterministic rule-based report in ``llm_rules``.
 from __future__ import annotations
 
 import json
+import threading
+import time
 from typing import Any, Mapping
 
+from cachetools import TTLCache
 from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 from pydantic import ValidationError
 
@@ -23,6 +26,15 @@ from .models import AttemptInfo, SmogReport
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_MODEL = "openrouter/free"
+
+ADVICE_CACHE_TTL_SECONDS = 900
+ADVICE_CACHE_MAXSIZE = 256
+_ADVICE_CACHE: TTLCache[tuple[Any, ...], tuple[SmogReport, str, list[AttemptInfo]]] = TTLCache(
+    maxsize=ADVICE_CACHE_MAXSIZE,
+    ttl=ADVICE_CACHE_TTL_SECONDS,
+    timer=lambda: time.monotonic(),
+)
+_ADVICE_CACHE_LOCK = threading.RLock()
 
 
 class AllLLMProvidersFailedError(RuntimeError):
@@ -73,16 +85,73 @@ def _call_provider(client: Any, model: str, prompt: str) -> SmogReport:
     return SmogReport.model_validate_json(content)
 
 
+def _normalize_cache_value(value: Any) -> Any:
+    if value is None:
+        return None
+    if hasattr(value, "value"):
+        value = value.value
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower()
+
+
+def _advice_cache_key(
+    city: str | None,
+    aqi_category: Any,
+    persona: Any,
+    outdoor_window: Any,
+    has_purifier: bool,
+    cooking_fuel: Any,
+    cross_ventilation: bool,
+    sensitive_group: bool,
+) -> tuple[Any, ...]:
+    return (
+        (city or "").strip().lower(),
+        _normalize_cache_value(aqi_category),
+        _normalize_cache_value(persona),
+        _normalize_cache_value(outdoor_window),
+        bool(has_purifier),
+        _normalize_cache_value(cooking_fuel),
+        bool(cross_ventilation),
+        bool(sensitive_group),
+    )
+
+
 def generate_smog_report_detailed(
     prompt: str,
     *,
     settings: Settings | None = None,
     clients: Mapping[str, Any] | None = None,
-) -> tuple[SmogReport, str, list[AttemptInfo]]:
-    """Try each provider in order and return the report plus attempt details."""
+    city: str | None = None,
+    aqi_category: Any = None,
+    persona: Any = None,
+    outdoor_window: Any = None,
+    has_purifier: bool = False,
+    cooking_fuel: Any = None,
+    cross_ventilation: bool = False,
+    sensitive_group: bool = False,
+) -> tuple[SmogReport, str, list[AttemptInfo], bool]:
+    """Try each provider in order and return the report plus cache status."""
 
     resolved = settings or get_settings()
     injected = clients or {}
+    key = _advice_cache_key(
+        city,
+        aqi_category,
+        persona,
+        outdoor_window,
+        has_purifier,
+        cooking_fuel,
+        cross_ventilation,
+        sensitive_group,
+    )
+
+    with _ADVICE_CACHE_LOCK:
+        cached = _ADVICE_CACHE.get(key)
+    if cached is not None:
+        report, provider, attempts = cached
+        return report, provider, list(attempts), True
+
     providers = (
         ("groq", GROQ_BASE_URL, resolved.groq_model, resolved.groq_api_key),
         ("openrouter", OPENROUTER_BASE_URL, OPENROUTER_MODEL, resolved.openrouter_api_key),
@@ -90,8 +159,8 @@ def generate_smog_report_detailed(
 
     attempts: list[AttemptInfo] = []
     for name, base_url, model, api_key in providers:
-        key = (api_key or "").strip()
-        if not key:
+        key_value = (api_key or "").strip()
+        if not key_value:
             attempts.append(
                 AttemptInfo(provider=name, status="skipped", detail="not configured")
             )
@@ -99,7 +168,7 @@ def generate_smog_report_detailed(
 
         try:
             client = injected.get(name) or _build_client(
-                base_url, key, resolved.llm_timeout_seconds
+                base_url, key_value, resolved.llm_timeout_seconds
             )
             report = _call_provider(client, model, prompt)
         except Exception as exc:  # noqa: BLE001 - try the next provider
@@ -109,7 +178,9 @@ def generate_smog_report_detailed(
             continue
 
         attempts.append(AttemptInfo(provider=name, status="ok"))
-        return report, name, attempts
+        with _ADVICE_CACHE_LOCK:
+            _ADVICE_CACHE[key] = (report, name, list(attempts))
+        return report, name, attempts, False
 
     raise AllLLMProvidersFailedError(attempts)
 
@@ -119,10 +190,35 @@ def generate_smog_report(
     *,
     settings: Settings | None = None,
     clients: Mapping[str, Any] | None = None,
-) -> tuple[SmogReport, str]:
-    """Return a validated report and the provider that produced it."""
+    city: str | None = None,
+    aqi_category: Any = None,
+    persona: Any = None,
+    outdoor_window: Any = None,
+    has_purifier: bool = False,
+    cooking_fuel: Any = None,
+    cross_ventilation: bool = False,
+    sensitive_group: bool = False,
+) -> tuple[SmogReport, str, bool]:
+    """Return a validated report, provider, and cache status."""
 
-    report, provider, _ = generate_smog_report_detailed(
-        prompt, settings=settings, clients=clients
+    report, provider, _, cached = generate_smog_report_detailed(
+        prompt,
+        settings=settings,
+        clients=clients,
+        city=city,
+        aqi_category=aqi_category,
+        persona=persona,
+        outdoor_window=outdoor_window,
+        has_purifier=has_purifier,
+        cooking_fuel=cooking_fuel,
+        cross_ventilation=cross_ventilation,
+        sensitive_group=sensitive_group,
     )
-    return report, provider
+    return report, provider, cached
+
+
+def clear_llm_cache() -> None:
+    """Clear the process-local LLM advice cache."""
+
+    with _ADVICE_CACHE_LOCK:
+        _ADVICE_CACHE.clear()

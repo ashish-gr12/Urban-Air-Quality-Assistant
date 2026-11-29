@@ -13,12 +13,16 @@ chain moves on to the next tier.
 
 from __future__ import annotations
 
+import asyncio
+import dataclasses
 import math
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
 import httpx
+from cachetools import TTLCache
 
 from ..config import Settings, get_settings
 
@@ -73,6 +77,7 @@ class AqiFetchResult:
     reading: AqiReading
     attempts: list[ProviderAttempt] = field(default_factory=list)
     fallback_used: bool = False
+    cached: bool = False
 
 
 def _as_float(value: Any, label: str) -> float:
@@ -363,3 +368,56 @@ async def fetch_air_quality(
     finally:
         if owns_client:
             await client.aclose()
+
+AQI_CACHE_TTL_SECONDS = 900
+AQI_CACHE_MAXSIZE = 256
+_AQI_CACHE: TTLCache[tuple[float, float], AqiFetchResult] = TTLCache(
+    maxsize=AQI_CACHE_MAXSIZE,
+    ttl=AQI_CACHE_TTL_SECONDS,
+    timer=lambda: time.monotonic(),
+)
+_AQI_CACHE_LOCK = asyncio.Lock()
+
+
+def _aqi_cache_key(lat: float, lon: float) -> tuple[float, float]:
+    return (round(float(lat), 2), round(float(lon), 2))
+
+
+async def fetch_air_quality_cached(
+    lat: float,
+    lon: float,
+    *,
+    settings: Settings | None = None,
+    client: httpx.AsyncClient | None = None,
+) -> AqiFetchResult:
+    """Run the AQI chain, caching successful readings for 900 seconds."""
+
+    key = _aqi_cache_key(lat, lon)
+    async with _AQI_CACHE_LOCK:
+        cached = _AQI_CACHE.get(key)
+    if cached is not None:
+        return dataclasses.replace(cached, cached=True)
+
+    result = await fetch_air_quality(lat, lon, settings=settings, client=client)
+    async with _AQI_CACHE_LOCK:
+        _AQI_CACHE[key] = dataclasses.replace(result, cached=False)
+    return dataclasses.replace(result, cached=False)
+
+
+async def fetch_aqi_with_fallback(
+    city: str,
+    lat: float,
+    lon: float,
+    *,
+    settings: Settings | None = None,
+    client: httpx.AsyncClient | None = None,
+) -> AqiFetchResult:
+    """Cached AQI entry point used by the API layer."""
+
+    return await fetch_air_quality_cached(lat, lon, settings=settings, client=client)
+
+
+def clear_aqi_cache() -> None:
+    """Clear the process-local AQI cache."""
+
+    _AQI_CACHE.clear()
