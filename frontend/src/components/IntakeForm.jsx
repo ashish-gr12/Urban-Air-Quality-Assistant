@@ -100,15 +100,15 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
   return (
     <form
       aria-labelledby="intake-heading"
-      className="glass-panel space-y-6 rounded-[2rem] p-6 shadow-2xl shadow-slate-950/30 sm:p-8"
+      className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
       onSubmit={handleSubmit}
       noValidate
     >
       <div className="space-y-2">
-        <h2 id="intake-heading" className="text-2xl font-semibold tracking-tight text-white">
+        <h2 id="intake-heading" className="text-2xl font-semibold text-slate-950">
           Your air-quality profile
         </h2>
-        <p className="text-sm leading-6 text-slate-300">
+        <p className="text-sm leading-6 text-slate-600">
           Tap a preset for a one-second demo, or fill the form manually.
         </p>
       </div>
@@ -116,7 +116,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
       <div className="flex flex-wrap gap-3" aria-label="Quick demo presets">
         <button
           type="button"
-          className="min-h-11 rounded-full bg-gradient-to-r from-sky-500 to-indigo-500 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-950/30 transition hover:-translate-y-0.5 hover:shadow-sky-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:opacity-60"
+          className="min-h-11 rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
           disabled={isSubmitting}
           onClick={() => applyPreset(PRESETS.puneCommuter)}
         >
@@ -124,7 +124,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
         </button>
         <button
           type="button"
-          className="min-h-11 rounded-full border border-rose-300/30 bg-rose-500/10 px-5 py-2 text-sm font-semibold text-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 disabled:opacity-60"
+          className="min-h-11 rounded-lg border border-red-200 bg-red-50 px-5 py-2 text-sm font-semibold text-red-900 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60"
           disabled={isSubmitting}
           onClick={() => applyPreset(PRESETS.delhiFamily)}
         >
@@ -132,13 +132,13 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
         </button>
       </div>
 
-      <fieldset className="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-4">
-        <legend className="px-1 text-sm font-semibold text-slate-200">Location</legend>
+      <fieldset className="space-y-4 rounded-2xl border border-slate-200 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-800">Location</legend>
 
         <Field label="Common city" htmlFor="city-lookup" hint="Optional shortcut for coordinates.">
           <select
             id="city-lookup"
-            className="min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 py-2 text-white focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+            className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
             defaultValue=""
             onChange={(event) => {
               if (event.target.value) applyCity(event.target.value)
@@ -168,7 +168,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
             disabled={isSubmitting}
             onBlur={() => touch('city')}
             onChange={(event) => updateField('city', event.target.value)}
-            className="min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 py-2 text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+            className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
             autoComplete="address-level2"
           />
         </Field>
@@ -192,7 +192,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
               disabled={isSubmitting}
               onBlur={() => touch('lat')}
               onChange={(event) => updateField('lat', event.target.value)}
-              className="min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 py-2 text-white focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
           </Field>
 
@@ -214,26 +214,26 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
               disabled={isSubmitting}
               onBlur={() => touch('lon')}
               onChange={(event) => updateField('lon', event.target.value)}
-              className="min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 py-2 text-white focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
           </Field>
         </div>
 
         <button
           type="button"
-          className="min-h-11 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:opacity-60"
+          className="min-h-11 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
           disabled={isSubmitting || geoStatus === 'loading'}
           onClick={useLocation}
         >
           {geoStatus === 'loading' ? 'Getting location...' : 'Use My Location'}
         </button>
         {geoStatus === 'error' && (
-          <p className="text-sm font-medium text-red-300" role="alert">
+          <p className="text-sm font-medium text-red-700" role="alert">
             {geoError}
           </p>
         )}
         {geoStatus === 'success' && (
-          <p className="text-sm text-emerald-300" aria-live="polite">
+          <p className="text-sm text-green-700" aria-live="polite">
             Location filled. Review city and coordinates before submitting.
           </p>
         )}
@@ -251,7 +251,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
         }}
       />
       {touched.persona && errors.persona && (
-        <p className="text-sm font-medium text-red-300" role="alert">
+        <p className="text-sm font-medium text-red-700" role="alert">
           {errors.persona}
         </p>
       )}
@@ -267,7 +267,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
             updateField('outdoor_window', event.target.value)
             touch('outdoor_window')
           }}
-          className="min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 py-2 text-white focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+          className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
         >
           {OUTDOOR_WINDOWS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -277,7 +277,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
         </select>
       </Field>
       {touched.outdoor_window && errors.outdoor_window && (
-        <p className="text-sm font-medium text-red-300" role="alert">
+        <p className="text-sm font-medium text-red-700" role="alert">
           {errors.outdoor_window}
         </p>
       )}
@@ -293,7 +293,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
             updateField('cooking_fuel', event.target.value)
             touch('cooking_fuel')
           }}
-          className="min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 py-2 text-white focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+          className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
         >
           {COOKING_FUELS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -303,13 +303,13 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
         </select>
       </Field>
       {touched.cooking_fuel && errors.cooking_fuel && (
-        <p className="text-sm font-medium text-red-300" role="alert">
+        <p className="text-sm font-medium text-red-700" role="alert">
           {errors.cooking_fuel}
         </p>
       )}
 
-      <fieldset className="space-y-3 rounded-3xl border border-white/10 bg-white/5 p-4">
-        <legend className="px-1 text-sm font-semibold text-slate-200">
+      <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-800">
           Indoor air context
         </legend>
         <Toggle
@@ -340,7 +340,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
 
       <button
         type="submit"
-        className="min-h-11 w-full rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-sky-950/30 transition hover:-translate-y-0.5 hover:shadow-sky-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-11 w-full rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
         disabled={!canSubmit}
         aria-busy={isSubmitting}
       >
