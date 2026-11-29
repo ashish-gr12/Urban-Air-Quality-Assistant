@@ -38,7 +38,7 @@ describe('AnalysisResult', () => {
     expect(screen.getByRole('heading', { name: /delhi/i })).toBeInTheDocument()
     expect(screen.getByText('312')).toBeInTheDocument()
     expect(screen.getByText('Rule-based safety net')).toBeInTheDocument()
-    expect(screen.getByText(/all ai providers were unavailable/i)).toBeInTheDocument()
+    expect(screen.getByText(/deterministic safety-net advice/i)).toBeInTheDocument()
     expect(screen.getByText('Limit outdoor exposure today.')).toBeInTheDocument()
     expect(screen.getByText('Wear an N95 outdoors.')).toBeInTheDocument()
   })
