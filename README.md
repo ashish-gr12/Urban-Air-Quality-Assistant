@@ -92,5 +92,5 @@ _Coming in a later phase._
 | 6 | Frontend scaffold | Done |
 | 7 | Intake form | Done |
 | 8 | AQI banner + advice | Done |
-| 9 | Routine table | Pending |
+| 9 | Routine table | Done |
 | 10 | Deployment docs | Pending |
