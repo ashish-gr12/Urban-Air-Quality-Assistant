@@ -14,12 +14,12 @@ from .models import (
     AqiInfo,
     AttemptInfo,
     LocationInfo,
-    LocationSuggestion,
+    LocationResult,
 )
 from .naqi import classify_pm25
 from . import locations
 from .prompts import build_smog_report_prompt
-from .services import aqi_providers
+from .services import aqi_providers, geocoding
 
 
 def create_app() -> FastAPI:
@@ -50,24 +50,22 @@ def create_app() -> FastAPI:
 
     @app.get(
         "/api/locations",
-        response_model=list[LocationSuggestion],
+        response_model=list[LocationResult],
         tags=["locations"],
-        summary="Search common Indian locations for intake autocomplete",
+        summary="Search worldwide locations for intake autocomplete",
     )
     async def search_locations(
         q: str = Query(default="", max_length=120),
+        country: str | None = Query(default="IN", max_length=2),
         limit: int = Query(default=8, ge=1, le=20),
-    ) -> list[LocationSuggestion]:
-        query = q.strip().lower()
-        if not query:
+    ) -> list[LocationResult]:
+        if len(q.strip()) < 2:
             return []
 
-        matches = [
-            LocationSuggestion(**location)
-            for location in locations.INDIAN_LOCATIONS
-            if query in location["name"].lower()
-        ]
-        return matches[:limit]
+        results = await geocoding.fetch_locations(
+            q, country=country, limit=limit
+        )
+        return [LocationResult(**result) for result in results]
 
     @app.post(
         "/api/analyze",

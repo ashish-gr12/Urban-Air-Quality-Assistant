@@ -45,7 +45,7 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
           setLoading(false)
         }
       }
-    }, 200)
+    }, 300)
 
     return () => {
       window.clearTimeout(timer)
@@ -132,9 +132,10 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => selectSuggestion(suggestion)}
               >
-                <span>{suggestion.name}</span>
+                <span>{suggestion.label || suggestion.city}</span>
                 <span className="text-xs text-slate-500">
-                  {suggestion.lat.toFixed(2)}, {suggestion.lon.toFixed(2)}
+                  {suggestion.city}
+                  {suggestion.state ? `, ${suggestion.state}` : ''}
                 </span>
               </button>
             </li>

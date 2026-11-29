@@ -9,6 +9,7 @@ import {
   validateIntake,
   validateLocation,
 } from '../lib/validation.js'
+import { searchLocations } from '../api/client.js'
 import ChipGroup from './ChipGroup.jsx'
 import Field from './Field.jsx'
 import LocationCombobox from './LocationCombobox.jsx'
@@ -41,7 +42,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
   function applyLocationSuggestion(suggestion) {
     setValues((current) => ({
       ...current,
-      city: suggestion.name,
+      city: suggestion.city || suggestion.name,
       lat: String(suggestion.lat),
       lon: String(suggestion.lon),
     }))
@@ -102,9 +103,31 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
     setStep((current) => Math.max(1, current - 1))
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    const validation = validateIntake(values)
+    let nextValues = values
+
+    const locationValidation = validateLocation(nextValues)
+    if (!locationValidation.isValid && nextValues.city.trim()) {
+      try {
+        const results = await searchLocations(nextValues.city)
+        if (results.length > 0) {
+          const [first] = results
+          nextValues = {
+            ...nextValues,
+            city: first.city,
+            lat: String(first.lat),
+            lon: String(first.lon),
+          }
+          setValues(nextValues)
+          setTouched((current) => ({ ...current, city: true, lat: true, lon: true }))
+        }
+      } catch {
+        // Keep the existing validation error below.
+      }
+    }
+
+    const validation = validateIntake(nextValues)
     setErrors(validation.errors)
     setTouched({
       city: true,
@@ -116,7 +139,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
     })
 
     if (!validation.isValid) return
-    onSubmit(toPayload(values))
+    onSubmit(toPayload(nextValues))
   }
 
   const locationValidation = validateLocation(values)

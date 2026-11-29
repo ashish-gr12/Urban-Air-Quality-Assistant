@@ -82,7 +82,10 @@ export async function searchLocations(query, options = {}) {
   const trimmed = query.trim()
   if (!trimmed) return []
 
-  const params = new URLSearchParams({ q: trimmed, limit: '8' })
+  const params = new URLSearchParams({ q: trimmed, limit: String(options.limit ?? 8) })
+  if (options.country) {
+    params.set('country', options.country)
+  }
   return request(`/api/locations?${params.toString()}`, {
     method: 'GET',
     signal: options.signal,

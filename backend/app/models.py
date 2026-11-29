@@ -127,12 +127,18 @@ class LocationInfo(BaseModel):
     lon: float
 
 
-class LocationSuggestion(BaseModel):
+class LocationResult(BaseModel):
     """A location returned by the autocomplete endpoint."""
 
-    name: str
+    label: str
+    city: str
+    state: str | None = None
+    district: str | None = None
     lat: float
     lon: float
+
+
+LocationSuggestion = LocationResult
 
 
 class AqiInfo(BaseModel):
