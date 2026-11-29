@@ -45,6 +45,13 @@ cd backend
 
 Tests are fully mocked and never call live providers.
 
+To smoke-test the live Groq primary and OpenRouter fallback (requires keys in
+`backend/.env`), run:
+
+```powershell
+.\.venv\Scripts\python.exe smoke_test_llm.py
+```
+
 ## Deployment
 
 _Coming in a later phase._

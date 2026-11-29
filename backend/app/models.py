@@ -86,10 +86,10 @@ class SmogReport(BaseModel):
     """Structured smog report returned by an LLM or the rule-based fallback."""
 
     summary: str = Field(..., min_length=1, max_length=1200)
-    outdoor_recommendations: list[str] = Field(..., min_length=1, max_length=8)
-    indoor_hacks: list[str] = Field(..., min_length=1, max_length=8)
+    outdoor_recommendations: list[str] = Field(..., min_length=1, max_length=12)
+    indoor_hacks: list[str] = Field(..., min_length=1, max_length=12)
     routine_planner: list[RoutineSwap] = Field(..., min_length=3, max_length=3)
-    impact_justifications: list[ImpactJustification] = Field(..., min_length=1, max_length=8)
+    impact_justifications: list[ImpactJustification] = Field(..., min_length=1, max_length=12)
 
     @model_validator(mode="after")
     def routine_planner_covers_all_slots(self) -> "SmogReport":

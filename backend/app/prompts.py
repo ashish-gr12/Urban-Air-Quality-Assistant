@@ -56,7 +56,9 @@ INSTRUCTIONS
    and a short reason.
 5. impact_justifications must explain why the key recommendations reduce PM2.5 exposure.
 6. Keep language calm, clear, and free of jargon. Return only a single JSON object
-   matching this exact schema, with no markdown fences or extra keys:
+   matching this exact schema, with no markdown fences or extra keys.
+7. Aim for 3-6 items in outdoor_recommendations, indoor_hacks, and
+   impact_justifications; never exceed 8 items in any list.
 
 {_JSON_SCHEMA}
 """
