@@ -54,7 +54,9 @@ def create_app() -> FastAPI:
     )
     async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
         try:
-            fetched = await aqi_providers.fetch_air_quality(request.lat, request.lon)
+            fetched = await aqi_providers.fetch_aqi_with_fallback(
+                request.city, request.lat, request.lon
+            )
         except aqi_providers.AllProvidersFailedError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -72,15 +74,26 @@ def create_app() -> FastAPI:
         prompt = build_smog_report_prompt(request, reading, naqi)
 
         llm_failure_reason: str | None = None
+        advice_cached = False
         try:
-            report, llm_provider, llm_attempts = await asyncio.to_thread(
-                llm_service.generate_smog_report_detailed, prompt
+            report, llm_provider, llm_attempts, advice_cached = await asyncio.to_thread(
+                llm_service.generate_smog_report_detailed,
+                prompt,
+                city=request.city,
+                aqi_category=naqi.category,
+                persona=request.persona,
+                outdoor_window=request.outdoor_window,
+                has_purifier=request.has_purifier,
+                cooking_fuel=request.cooking_fuel,
+                cross_ventilation=request.cross_ventilation,
+                sensitive_group=request.sensitive_group,
             )
         except llm_service.AllLLMProvidersFailedError as exc:
             report = llm_rules.build_rule_based_advice(request, reading, naqi)
             llm_provider = "rule-based"
             llm_attempts = exc.attempts
             llm_failure_reason = str(exc)
+            advice_cached = False
 
         return AnalyzeResponse(
             location=LocationInfo(
@@ -109,6 +122,8 @@ def create_app() -> FastAPI:
                     )
                     for attempt in fetched.attempts
                 ],
+                aqi_cached=fetched.cached,
+                advice_cached=advice_cached,
                 llm_attempts=llm_attempts,
                 llm_fallback_used=llm_provider != "groq",
                 llm_failure_reason=llm_failure_reason,
