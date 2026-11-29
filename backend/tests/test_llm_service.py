@@ -211,6 +211,18 @@ def test_both_keys_missing_raises() -> None:
     ]
 
 
+def test_smog_report_accepts_ten_impact_justifications() -> None:
+    data = sample_report().model_dump()
+    data["impact_justifications"] = [
+        {"recommendation": f"recommendation {index}", "why": "reduces exposure"}
+        for index in range(10)
+    ]
+
+    report = SmogReport.model_validate(data)
+
+    assert len(report.impact_justifications) == 10
+
+
 def test_default_clients_use_groq_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
     created: list[dict[str, Any]] = []
 
