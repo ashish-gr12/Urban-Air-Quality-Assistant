@@ -91,6 +91,6 @@ _Coming in a later phase._
 | 5.1 | Groq/OpenRouter advice chain | Done |
 | 6 | Frontend scaffold | Done |
 | 7 | Intake form | Done |
-| 8 | AQI banner + advice | Pending |
+| 8 | AQI banner + advice | Done |
 | 9 | Routine table | Pending |
 | 10 | Deployment docs | Pending |
