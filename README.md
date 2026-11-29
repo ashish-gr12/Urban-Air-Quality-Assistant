@@ -41,7 +41,7 @@ _Coming in a later phase._
 | 2 | CPCB NAQI math | Done |
 | 3 | AQI fallback chain | Done |
 | 4 | Gemini advice | Done |
-| 5 | `/api/analyze` endpoint | Pending |
+| 5 | `/api/analyze` endpoint | Done |
 | 6 | Frontend scaffold | Pending |
 | 7 | Intake form | Pending |
 | 8 | AQI banner + advice | Pending |
