@@ -241,7 +241,7 @@ def test_llm_failed_result_is_not_cached() -> None:
             "prompt", settings=settings, clients={"groq": groq, "openrouter": openrouter}, **profile
         )
 
-    assert len(groq.completions.calls) == 2
+    assert len(groq.completions.calls) == 4
     assert len(openrouter.completions.calls) == 2
 
 

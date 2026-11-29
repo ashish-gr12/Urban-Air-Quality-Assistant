@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 from app.config import Settings
-from app.llm_service import AllLLMProvidersFailedError, generate_smog_report
+from app.llm_service import AllLLMProvidersFailedError, generate_smog_report, clear_llm_cache
 from app.models import AnalyzeRequest, CookingFuel, Persona, RoutineSlot, SmogReport
 from app.naqi import AqiCategory, NaqiResult
 from app.prompts import build_smog_report_prompt
@@ -76,7 +76,7 @@ def run_check(
 ) -> bool:
     started = time.perf_counter()
     try:
-        report, provider = generate_smog_report(prompt, settings=settings)
+        report, provider, _ = generate_smog_report(prompt, settings=settings)
     except AllLLMProvidersFailedError as exc:
         elapsed = time.perf_counter() - started
         details = ", ".join(
@@ -124,6 +124,7 @@ def main() -> int:
         return 1
 
     print("Running live LLM smoke test (keys are never printed)...")
+    clear_llm_cache()
     check_one = run_check(
         "Check 1 (Groq primary)",
         expected_provider="groq",
@@ -134,6 +135,7 @@ def main() -> int:
     previous = os.environ.get("GROQ_API_KEY")
     os.environ["GROQ_API_KEY"] = INVALID_GROQ_KEY
     try:
+        clear_llm_cache()
         fallback = Settings(_env_file=ENV_PATH)
         check_two = run_check(
             "Check 2 (OpenRouter fallback)",

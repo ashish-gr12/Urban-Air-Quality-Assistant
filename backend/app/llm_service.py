@@ -27,6 +27,15 @@ GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_MODEL = "openrouter/free"
 
+STRICT_JSON_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "smog_report",
+        "strict": True,
+        "schema": SmogReport.model_json_schema(),
+    },
+}
+
 ADVICE_CACHE_TTL_SECONDS = 900
 ADVICE_CACHE_MAXSIZE = 256
 _ADVICE_CACHE: TTLCache[tuple[Any, ...], tuple[SmogReport, str, list[AttemptInfo]]] = TTLCache(
@@ -69,20 +78,57 @@ def _build_client(base_url: str, api_key: str, timeout: float) -> OpenAI:
     return OpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
 
 
-def _call_provider(client: Any, model: str, prompt: str) -> SmogReport:
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
+def _strip_markdown_fence(content: str) -> str:
+    """Remove a surrounding Markdown code fence from an LLM response."""
+
+    text = content.strip()
+    if not text.startswith("```"):
+        return text
+
+    lines = text.splitlines()
+    if lines and lines[0].strip().startswith("```"):
+        lines = lines[1:]
+    if lines and lines[-1].strip() == "```":
+        lines = lines[:-1]
+    text = "\n".join(lines).strip()
+    if text.lower().startswith("json\n"):
+        text = text[5:].lstrip()
+    return text
+
+
+def _call_provider(
+    client: Any,
+    model: str,
+    prompt: str,
+    *,
+    reasoning_effort: str | None = None,
+    max_tokens: int | None = None,
+    response_format: Mapping[str, Any] | None = None,
+    extra_body: Mapping[str, Any] | None = None,
+) -> SmogReport:
+    request: dict[str, Any] = {
+        "model": model,
+        "messages": [
             {"role": "system", "content": "You return only valid JSON."},
             {"role": "user", "content": prompt},
         ],
-        response_format={"type": "json_object"},
-        temperature=0.4,
-    )
+        "temperature": 0.4,
+    }
+    if response_format is not None:
+        request["response_format"] = response_format
+    if reasoning_effort is not None:
+        request["reasoning_effort"] = reasoning_effort
+    if max_tokens is not None:
+        request["max_tokens"] = max_tokens
+    if extra_body is not None:
+        request["extra_body"] = extra_body
+
+    response = client.chat.completions.create(**request)
     content = response.choices[0].message.content
-    if not content or not content.strip():
+    cleaned = _strip_markdown_fence(content or "")
+    if not cleaned.strip():
         raise ValueError("empty response")
-    return SmogReport.model_validate_json(content)
+    return SmogReport.model_validate_json(cleaned)
 
 
 def _normalize_cache_value(value: Any) -> Any:
@@ -153,12 +199,53 @@ def generate_smog_report_detailed(
         return report, provider, list(attempts), True
 
     providers = (
-        ("groq", GROQ_BASE_URL, resolved.groq_model, resolved.groq_api_key),
-        ("openrouter", OPENROUTER_BASE_URL, OPENROUTER_MODEL, resolved.openrouter_api_key),
+        (
+            "groq",
+            GROQ_BASE_URL,
+            resolved.groq_model or "openai/gpt-oss-120b",
+            resolved.groq_api_key,
+            resolved.llm_timeout_seconds,
+                "low",
+                STRICT_JSON_SCHEMA,
+                None,
+                None,
+            ),
+            (
+                "groq-qwen",
+                GROQ_BASE_URL,
+                "qwen/qwen3.8-27b",
+                resolved.groq_api_key,
+                resolved.llm_timeout_seconds,
+                "none",
+                STRICT_JSON_SCHEMA,
+                None,
+                None,
+            ),
+        (
+            "openrouter",
+            OPENROUTER_BASE_URL,
+            OPENROUTER_MODEL,
+            resolved.openrouter_api_key,
+            10.0,
+            None,
+            {"type": "json_object"},
+            900,
+            {"reasoning": {"max_tokens": 128}},
+        ),
     )
 
     attempts: list[AttemptInfo] = []
-    for name, base_url, model, api_key in providers:
+    for (
+        name,
+        base_url,
+        model,
+        api_key,
+        timeout,
+        reasoning_effort,
+        response_format,
+        max_tokens,
+        extra_body,
+    ) in providers:
         key_value = (api_key or "").strip()
         if not key_value:
             attempts.append(
@@ -166,11 +253,22 @@ def generate_smog_report_detailed(
             )
             continue
 
+        client = injected.get(name)
+        if client is None and name.startswith("groq"):
+            client = injected.get("groq")
+        if client is None:
+            client = _build_client(base_url, key_value, timeout)
+
         try:
-            client = injected.get(name) or _build_client(
-                base_url, key_value, resolved.llm_timeout_seconds
+            report = _call_provider(
+                client,
+                model,
+                prompt,
+                reasoning_effort=reasoning_effort,
+                max_tokens=max_tokens,
+                response_format=response_format,
+                extra_body=extra_body,
             )
-            report = _call_provider(client, model, prompt)
         except Exception as exc:  # noqa: BLE001 - try the next provider
             attempts.append(
                 AttemptInfo(provider=name, status="failed", detail=_safe_reason(exc))

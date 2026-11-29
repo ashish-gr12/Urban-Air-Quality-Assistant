@@ -78,6 +78,8 @@ class RoutineSlot(str, Enum):
 class RoutineSwap(BaseModel):
     """One time-of-day routine substitution."""
 
+    model_config = ConfigDict(extra="forbid")
+
     time_of_day: RoutineSlot
     original: str = Field(..., min_length=1, max_length=400)
     swap: str = Field(..., min_length=1, max_length=400)
@@ -87,12 +89,16 @@ class RoutineSwap(BaseModel):
 class ImpactJustification(BaseModel):
     """Why a recommendation matters for the user's exposure."""
 
+    model_config = ConfigDict(extra="forbid")
+
     recommendation: str = Field(..., min_length=1, max_length=400)
     why: str = Field(..., min_length=1, max_length=600)
 
 
 class SmogReport(BaseModel):
     """Structured smog report returned by an LLM or the rule-based fallback."""
+
+    model_config = ConfigDict(extra="forbid")
 
     summary: str = Field(..., min_length=1, max_length=1200)
     outdoor_recommendations: list[str] = Field(..., min_length=1, max_length=12)
