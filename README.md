@@ -94,3 +94,4 @@ See [docs/deployment.md](docs/deployment.md) for Render, Vercel, environment var
 | 8 | AQI banner + advice | Done |
 | 9 | Routine table | Done |
 | 10 | Deployment docs | Done |
+| 11 | Frontend premium polish | Done |
