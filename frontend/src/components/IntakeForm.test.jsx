@@ -5,14 +5,17 @@ import { vi } from 'vitest'
 import IntakeForm from './IntakeForm.jsx'
 
 const mockAnalyze = vi.fn()
+const mockSearchLocations = vi.fn()
 
 vi.mock('../api/client.js', () => ({
   analyzeAirQuality: (...args) => mockAnalyze(...args),
+  searchLocations: (...args) => mockSearchLocations(...args),
 }))
 
-describe('IntakeForm', () => {
+describe('IntakeForm wizard', () => {
   beforeEach(() => {
     mockAnalyze.mockReset()
+    mockSearchLocations.mockReset()
     mockAnalyze.mockResolvedValue({
       location: { city: 'Pune' },
       aqi_report: { naqi: 100, category: 'Moderate', pm25: 45 },
@@ -21,7 +24,57 @@ describe('IntakeForm', () => {
     })
   })
 
-  it('populates and submits the Pune preset payload', async () => {
+  it('blocks Step 1 until location is valid', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+
+    render(<IntakeForm onSubmit={onSubmit} isSubmitting={false} />)
+
+    const nextButton = screen.getByRole('button', { name: /next/i })
+    expect(nextButton).toBeDisabled()
+
+    await user.type(screen.getByRole('combobox', { name: /city/i }), 'Pune')
+    await user.type(screen.getByLabelText(/latitude/i), '18.5204')
+    await user.type(screen.getByLabelText(/longitude/i), '73.8567')
+
+    expect(nextButton).toBeEnabled()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('navigates back and forth without losing values', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+
+    render(<IntakeForm onSubmit={onSubmit} isSubmitting={false} />)
+
+    await user.type(screen.getByRole('combobox', { name: /city/i }), 'Pune')
+    await user.type(screen.getByLabelText(/latitude/i), '18.5204')
+    await user.type(screen.getByLabelText(/longitude/i), '73.8567')
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    expect(screen.getByRole('heading', { name: /step 2 of 3/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /back/i }))
+
+    expect(screen.getByRole('heading', { name: /step 1 of 3/i })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('18.5204')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('73.8567')).toBeInTheDocument()
+  })
+
+  it('shows Step 1 validation errors on submit attempt', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+
+    render(<IntakeForm onSubmit={onSubmit} isSubmitting={false} />)
+
+    await user.clear(screen.getByRole('combobox', { name: /city/i }))
+    fireEvent.submit(screen.getByRole('form'))
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByText(/city is required/i)).toBeInTheDocument()
+  })
+
+  it('populates all fields and submits when a preset is clicked', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
 
@@ -43,24 +96,22 @@ describe('IntakeForm', () => {
       })
     })
 
-    expect(screen.getByDisplayValue('Pune')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('18.5204')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('73.8567')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /step 3 of 3/i })).toBeInTheDocument()
+    expect(screen.getByText(/pune preset applied/i)).toBeInTheDocument()
   })
 
-  it('submits a manually edited form', async () => {
+  it('submits the final payload after completing all steps', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
 
     render(<IntakeForm onSubmit={onSubmit} isSubmitting={false} />)
 
-    await user.clear(screen.getByLabelText(/^city$/i))
-    await user.type(screen.getByLabelText(/^city$/i), 'Mumbai')
-    await user.clear(screen.getByLabelText(/latitude/i))
+    await user.type(screen.getByRole('combobox', { name: /city/i }), 'Mumbai')
     await user.type(screen.getByLabelText(/latitude/i), '19.076')
-    await user.clear(screen.getByLabelText(/longitude/i))
     await user.type(screen.getByLabelText(/longitude/i), '72.8777')
-    await user.click(screen.getByRole('button', { name: /analyze my air quality/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /analyze smog & build plan/i }))
 
     expect(onSubmit).toHaveBeenCalledWith({
       city: 'Mumbai',
@@ -75,42 +126,30 @@ describe('IntakeForm', () => {
     })
   })
 
-  it('shows validation errors and does not submit', async () => {
+  it('searches locations and fills coordinates from a suggestion', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
+    mockSearchLocations.mockResolvedValue([
+      { name: 'Delhi', lat: 28.6139, lon: 77.209 },
+    ])
 
     render(<IntakeForm onSubmit={onSubmit} isSubmitting={false} />)
 
-    await user.clear(screen.getByLabelText(/^city$/i))
-    await user.clear(screen.getByLabelText(/latitude/i))
-    await user.type(screen.getByLabelText(/latitude/i), '91')
-    await user.clear(screen.getByLabelText(/longitude/i))
-    fireEvent.submit(screen.getByRole('form'))
-
-    expect(onSubmit).not.toHaveBeenCalled()
-    expect(screen.getByText(/city is required/i)).toBeInTheDocument()
-    expect(screen.getByText(/latitude must be between/i)).toBeInTheDocument()
-  })
-
-  it('fills coordinates from geolocation', async () => {
-    const user = userEvent.setup()
-    const onSubmit = vi.fn()
-    const getCurrentPosition = vi.fn((success) => {
-      success({ coords: { latitude: 12.97, longitude: 77.59 } })
-    })
-
-    Object.defineProperty(navigator, 'geolocation', {
-      value: { getCurrentPosition },
-      configurable: true,
-    })
-
-    render(<IntakeForm onSubmit={onSubmit} isSubmitting={false} />)
-
-    await user.click(screen.getByRole('button', { name: /use my location/i }))
+    await user.type(screen.getByRole('combobox', { name: /city/i }), 'Del')
 
     await waitFor(() => {
-      expect(screen.getByDisplayValue('12.9700')).toBeInTheDocument()
-      expect(screen.getByDisplayValue('77.5900')).toBeInTheDocument()
+      expect(mockSearchLocations).toHaveBeenCalledWith('Del', expect.any(Object))
     })
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: /delhi/i })).toBeInTheDocument()
+    })
+
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /city/i })).toHaveValue('Delhi'))
+    await waitFor(() => expect(screen.getByDisplayValue('28.6139')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByDisplayValue('77.209')).toBeInTheDocument())
   })
 })
+
+
+

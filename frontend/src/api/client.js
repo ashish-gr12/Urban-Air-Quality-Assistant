@@ -78,6 +78,16 @@ export async function getHealth() {
   return request('/health')
 }
 
+export async function searchLocations(query, options = {}) {
+  const trimmed = query.trim()
+  if (!trimmed) return []
+
+  const params = new URLSearchParams({ q: trimmed, limit: '8' })
+  return request(`/api/locations?${params.toString()}`, {
+    method: 'GET',
+    signal: options.signal,
+  })
+}
 export async function analyzeAirQuality(payload, options = {}) {
   return request('/api/analyze', {
     method: 'POST',

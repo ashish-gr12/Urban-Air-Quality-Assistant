@@ -2,7 +2,7 @@
 
 import asyncio
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import llm_rules, llm_service
@@ -14,8 +14,10 @@ from .models import (
     AqiInfo,
     AttemptInfo,
     LocationInfo,
+    LocationSuggestion,
 )
 from .naqi import classify_pm25
+from . import locations
 from .prompts import build_smog_report_prompt
 from .services import aqi_providers
 
@@ -45,6 +47,27 @@ def create_app() -> FastAPI:
             "version": settings.app_version,
             "environment": settings.environment,
         }
+
+    @app.get(
+        "/api/locations",
+        response_model=list[LocationSuggestion],
+        tags=["locations"],
+        summary="Search common Indian locations for intake autocomplete",
+    )
+    async def search_locations(
+        q: str = Query(default="", max_length=120),
+        limit: int = Query(default=8, ge=1, le=20),
+    ) -> list[LocationSuggestion]:
+        query = q.strip().lower()
+        if not query:
+            return []
+
+        matches = [
+            LocationSuggestion(**location)
+            for location in locations.INDIAN_LOCATIONS
+            if query in location["name"].lower()
+        ]
+        return matches[:limit]
 
     @app.post(
         "/api/analyze",
