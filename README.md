@@ -18,7 +18,25 @@ Urban_Air/
 
 ## Local setup
 
-_Coming in a later phase._
+Backend:
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+Frontend:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+The frontend expects `VITE_API_URL` (default `http://localhost:8000`).
 
 ## Environment variables
 
@@ -67,7 +85,7 @@ _Coming in a later phase._
 | 4 | Gemini advice | Done |
 | 5 | `/api/analyze` endpoint | Done |
 | 5.1 | Groq/OpenRouter advice chain | Done |
-| 6 | Frontend scaffold | Pending |
+| 6 | Frontend scaffold | Done |
 | 7 | Intake form | Pending |
 | 8 | AQI banner + advice | Pending |
 | 9 | Routine table | Pending |
