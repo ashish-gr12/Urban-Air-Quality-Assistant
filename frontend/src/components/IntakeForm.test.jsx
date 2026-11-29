@@ -146,6 +146,7 @@ describe('IntakeForm wizard', () => {
 
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByRole('combobox', { name: /city/i })).toHaveValue('Delhi'))
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
     await waitFor(() => expect(screen.getByDisplayValue('28.6139')).toBeInTheDocument())
     await waitFor(() => expect(screen.getByDisplayValue('77.209')).toBeInTheDocument())
   })

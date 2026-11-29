@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { searchLocations } from '../api/client.js'
 
 export default function LocationCombobox({ id, value, onChange, onSelect, disabled, error }) {
@@ -6,12 +6,15 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
-  const [justSelected, setJustSelected] = useState(false)
+  const skipNextFetchRef = useRef(false)
   const listboxId = `${id}-listbox`
 
   useEffect(() => {
-    if (justSelected) {
-      setJustSelected(false)
+    if (skipNextFetchRef.current) {
+      skipNextFetchRef.current = false
+      setSuggestions([])
+      setOpen(false)
+      setActiveIndex(-1)
       return
     }
 
@@ -48,10 +51,10 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [value, justSelected])
+  }, [value])
 
   function selectSuggestion(suggestion) {
-    setJustSelected(true)
+    skipNextFetchRef.current = true
     setOpen(false)
     setActiveIndex(-1)
     onSelect(suggestion)

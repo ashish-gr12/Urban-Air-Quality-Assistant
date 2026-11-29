@@ -1,6 +1,11 @@
 import React from 'react'
 
 export default function Toggle({ id, label, checked, onChange, disabled, description }) {
+  const trackClassName = checked
+    ? 'border-blue-600 bg-blue-600'
+    : 'border-slate-300 bg-slate-200'
+  const knobClassName = checked ? 'translate-x-5' : 'translate-x-0'
+
   return (
     <label
       htmlFor={id}
@@ -18,14 +23,11 @@ export default function Toggle({ id, label, checked, onChange, disabled, descrip
       />
       <span
         aria-hidden="true"
-        className={[
-          'mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-slate-300 bg-slate-200 p-0.5 transition-colors',
-          'peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600 peer-focus-visible:ring-offset-2',
-          'peer-checked:border-blue-600 peer-checked:bg-blue-600',
-          disabled ? 'opacity-60' : '',
-        ].join(' ')}
+        className={`mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600 peer-focus-visible:ring-offset-2 ${trackClassName}`}
       >
-        <span className="h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
+        <span
+          className={`h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ease-out ${knobClassName}`}
+        />
       </span>
       <span className="space-y-1">
         <span className="block text-sm font-semibold text-slate-800">{label}</span>
