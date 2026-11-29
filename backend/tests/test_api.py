@@ -3,20 +3,21 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app import llm_service
 from app.models import (
-    Advice,
+    AttemptInfo,
     ImpactJustification,
     RoutineSlot,
     RoutineSwap,
+    SmogReport,
 )
-from app.services import aqi_providers, gemini
+from app.services import aqi_providers
 from app.services.aqi_providers import (
     AllProvidersFailedError,
     AqiFetchResult,
     AqiReading,
     ProviderAttempt,
 )
-from app.services.gemini import AdviceResult
 
 PAYLOAD = {
     "city": "Delhi",
@@ -39,8 +40,8 @@ def sample_reading(pm25: float = 187.4) -> AqiReading:
     )
 
 
-def sample_advice() -> Advice:
-    return Advice(
+def sample_report() -> SmogReport:
+    return SmogReport(
         summary="Very Poor air quality; limit outdoor exposure.",
         outdoor_recommendations=["Avoid outdoor exercise.", "Wear an N95 outdoors."],
         indoor_hacks=["Run the purifier.", "Keep windows closed."],
@@ -95,28 +96,28 @@ def patch_fetch(
     monkeypatch.setattr(aqi_providers, "fetch_air_quality", fake_fetch)
 
 
-def patch_advice(
+def patch_llm(
     monkeypatch: pytest.MonkeyPatch,
     *,
-    advice: Advice | None = None,
-    generated_by: str = "gemini",
-    fallback_reason: str | None = None,
+    report: SmogReport | None = None,
+    provider: str = "groq",
+    attempts: list[AttemptInfo] | None = None,
+    error: Exception | None = None,
 ) -> None:
-    result = AdviceResult(
-        advice=advice or sample_advice(),
-        generated_by=generated_by,
-        fallback_reason=fallback_reason,
-    )
+    resolved_report = report or sample_report()
+    resolved_attempts = attempts or [AttemptInfo(provider=provider, status="ok")]
 
-    async def fake_generate(*args: object, **kwargs: object) -> AdviceResult:
-        return result
+    def fake_generate(*args: object, **kwargs: object) -> tuple[SmogReport, str, list[AttemptInfo]]:
+        if error is not None:
+            raise error
+        return resolved_report, provider, resolved_attempts
 
-    monkeypatch.setattr(gemini, "generate_advice", fake_generate)
+    monkeypatch.setattr(llm_service, "generate_smog_report_detailed", fake_generate)
 
 
 def test_analyze_happy_path(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     patch_fetch(monkeypatch)
-    patch_advice(monkeypatch)
+    patch_llm(monkeypatch)
 
     response = client.post("/api/analyze", json=PAYLOAD)
 
@@ -124,28 +125,32 @@ def test_analyze_happy_path(client: TestClient, monkeypatch: pytest.MonkeyPatch)
     body = response.json()
 
     assert body["location"] == {"city": "Delhi", "lat": 28.6139, "lon": 77.209}
-    assert body["aqi"]["pm25"] == 187.4
-    assert body["aqi"]["naqi"] == 352
-    assert body["aqi"]["category"] == "Very Poor"
-    assert body["aqi"]["station"] == "Anand Vihar, Delhi - DPCC"
-    assert body["aqi"]["timestamp"] == "2026-11-29T06:00:00Z"
-    assert body["aqi"]["source"] == "OpenAQ v3"
-    assert body["aqi"]["source_url"] == "https://explore.openaq.org/locations/8118"
+    assert body["aqi_report"]["pm25"] == 187.4
+    assert body["aqi_report"]["naqi"] == 352
+    assert body["aqi_report"]["category"] == "Very Poor"
+    assert body["aqi_report"]["station"] == "Anand Vihar, Delhi - DPCC"
+    assert body["aqi_report"]["timestamp"] == "2026-11-29T06:00:00Z"
+    assert body["aqi_report"]["source"] == "OpenAQ v3"
+    assert body["aqi_report"]["source_url"] == "https://explore.openaq.org/locations/8118"
 
-    assert body["advice"]["summary"]
-    assert len(body["advice"]["routine_planner"]) == 3
-    assert {item["time_of_day"] for item in body["advice"]["routine_planner"]} == {
+    assert body["recommendations"]["summary"]
+    assert len(body["recommendations"]["routine_planner"]) == 3
+    assert {item["time_of_day"] for item in body["recommendations"]["routine_planner"]} == {
         "Morning",
         "Midday",
         "Evening",
     }
+    assert body["llm_provider"] == "groq"
 
     assert body["meta"]["fallback_used"] is False
     assert body["meta"]["attempts"] == [
         {"provider": "openaq", "status": "ok", "detail": None}
     ]
-    assert body["meta"]["generated_by"] == "gemini"
-    assert body["meta"]["fallback_reason"] is None
+    assert body["meta"]["llm_attempts"] == [
+        {"provider": "groq", "status": "ok", "detail": None}
+    ]
+    assert body["meta"]["llm_fallback_used"] is False
+    assert body["meta"]["llm_failure_reason"] is None
 
 
 def test_analyze_reports_fallback_metadata(
@@ -159,21 +164,60 @@ def test_analyze_reports_fallback_metadata(
         ],
         fallback_used=True,
     )
-    patch_advice(
+    patch_llm(
         monkeypatch,
-        generated_by="rule-based",
-        fallback_reason="RuntimeError",
+        provider="openrouter",
+        attempts=[
+            AttemptInfo(provider="groq", status="failed", detail="HTTP 429"),
+            AttemptInfo(provider="openrouter", status="ok"),
+        ],
     )
 
     response = client.post("/api/analyze", json=PAYLOAD)
 
     assert response.status_code == 200
-    meta = response.json()["meta"]
+    body = response.json()
+    assert body["llm_provider"] == "openrouter"
+    meta = body["meta"]
     assert meta["fallback_used"] is True
     assert [attempt["status"] for attempt in meta["attempts"]] == ["failed", "ok"]
     assert meta["attempts"][0]["detail"] == "HTTP 503"
-    assert meta["generated_by"] == "rule-based"
-    assert meta["fallback_reason"] == "RuntimeError"
+    assert meta["llm_attempts"] == [
+        {"provider": "groq", "status": "failed", "detail": "HTTP 429"},
+        {"provider": "openrouter", "status": "ok", "detail": None},
+    ]
+    assert meta["llm_fallback_used"] is True
+    assert meta["llm_failure_reason"] is None
+
+
+def test_analyze_uses_rule_based_report_when_all_llms_fail(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    patch_fetch(monkeypatch)
+    patch_llm(
+        monkeypatch,
+        error=llm_service.AllLLMProvidersFailedError(
+            [
+                AttemptInfo(provider="groq", status="failed", detail="HTTP 503"),
+                AttemptInfo(
+                    provider="openrouter", status="failed", detail="request timed out"
+                ),
+            ]
+        ),
+    )
+
+    response = client.post("/api/analyze", json=PAYLOAD)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["llm_provider"] == "rule-based"
+    assert len(body["recommendations"]["routine_planner"]) == 3
+    assert body["meta"]["llm_fallback_used"] is True
+    assert "All LLM providers failed" in body["meta"]["llm_failure_reason"]
+    assert [attempt["status"] for attempt in body["meta"]["llm_attempts"]] == [
+        "failed",
+        "failed",
+    ]
 
 
 def test_analyze_returns_503_when_all_providers_fail(
@@ -187,7 +231,6 @@ def test_analyze_returns_503_when_all_providers_fail(
         ]
     )
     patch_fetch(monkeypatch, error=error)
-    patch_advice(monkeypatch)
 
     response = client.post("/api/analyze", json=PAYLOAD)
 
@@ -255,7 +298,7 @@ def test_cors_preflight_rejects_unknown_origin(client: TestClient) -> None:
 
 def test_analyze_response_is_json(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     patch_fetch(monkeypatch)
-    patch_advice(monkeypatch)
+    patch_llm(monkeypatch)
 
     response = client.post("/api/analyze", json=PAYLOAD)
 

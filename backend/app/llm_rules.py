@@ -1,53 +1,20 @@
-"""Gemini-backed advice generation with a deterministic rule-based fallback.
-
-The primary path uses google-genai with a Pydantic ``response_schema`` and
-``response_mime_type="application/json"`` so the model returns validated
-structured advice. If the API key is missing, the call fails, or the response
-cannot be validated, a deterministic rule-based generator keeps the app usable.
-"""
+"""Deterministic rule-based smog report used when every LLM provider fails."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
-
-from google import genai
-from google.genai import types
-
-from ..config import Settings, get_settings
-from ..models import (
-    Advice,
+from .models import (
     AnalyzeRequest,
     CookingFuel,
     ImpactJustification,
     Persona,
     RoutineSlot,
     RoutineSwap,
+    SmogReport,
 )
-from ..naqi import AqiCategory, NaqiResult
-from ..prompts import build_advice_prompt
-from .aqi_providers import AqiReading
+from .naqi import AqiCategory, NaqiResult
+from .services.aqi_providers import AqiReading
 
 SOLID_FUELS = {CookingFuel.wood, CookingFuel.coal, CookingFuel.kerosene}
-
-
-@dataclass(frozen=True)
-class AdviceResult:
-    """Generated advice plus provenance metadata."""
-
-    advice: Advice
-    generated_by: str  # "gemini" | "rule-based"
-    fallback_reason: str | None = None
-
-
-def _safe_reason(exc: Exception) -> str:
-    """Return a short, token-free reason for falling back."""
-
-    if isinstance(exc, (ValueError, TypeError)):
-        message = str(exc).replace("\n", " ").strip()
-        return f"{exc.__class__.__name__}: {message}"[:200]
-    return exc.__class__.__name__
-
 
 _OUTDOOR_BY_CATEGORY: dict[AqiCategory, list[str]] = {
     AqiCategory.good: [
@@ -130,8 +97,8 @@ def build_rule_based_advice(
     request: AnalyzeRequest,
     reading: AqiReading,
     naqi: NaqiResult,
-) -> Advice:
-    """Deterministic advice used when Gemini is unavailable or invalid."""
+) -> SmogReport:
+    """Deterministic report used when every LLM provider is unavailable or invalid."""
 
     category = naqi.category
     rank = _SEVERITY_RANK[category]
@@ -219,56 +186,10 @@ def build_rule_based_advice(
         f"PM2.5 is {reading.pm25} ug/m3 at {reading.station}."
     )
 
-    return Advice(
+    return SmogReport(
         summary=summary,
         outdoor_recommendations=outdoor,
         indoor_hacks=indoor,
         routine_planner=routine_planner,
         impact_justifications=justifications,
     )
-
-
-async def generate_advice(
-    request: AnalyzeRequest,
-    reading: AqiReading,
-    naqi: NaqiResult,
-    settings: Settings | None = None,
-    client: Any | None = None,
-) -> AdviceResult:
-    """Generate structured advice via Gemini, falling back to rules on failure."""
-
-    resolved = settings or get_settings()
-    api_key = (resolved.gemini_api_key or "").strip()
-
-    if not api_key:
-        return AdviceResult(
-            advice=build_rule_based_advice(request, reading, naqi),
-            generated_by="rule-based",
-            fallback_reason="GEMINI_API_KEY is not configured",
-        )
-
-    try:
-        gemini_client = client or genai.Client(api_key=api_key)
-        response = await gemini_client.aio.models.generate_content(
-            model=resolved.gemini_model,
-            contents=build_advice_prompt(request, reading, naqi),
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=Advice,
-                temperature=0.4,
-            ),
-        )
-
-        parsed = getattr(response, "parsed", None)
-        if parsed is None:
-            parsed = Advice.model_validate_json(getattr(response, "text", ""))
-        elif not isinstance(parsed, Advice):
-            parsed = Advice.model_validate(parsed)
-
-        return AdviceResult(advice=parsed, generated_by="gemini")
-    except Exception as exc:  # noqa: BLE001 - never fail the request on advice
-        return AdviceResult(
-            advice=build_rule_based_advice(request, reading, naqi),
-            generated_by="rule-based",
-            fallback_reason=_safe_reason(exc),
-        )

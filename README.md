@@ -6,7 +6,7 @@ A web app that turns live air-quality data into personalized, smog-safe daily ad
 
 ```
 Urban_Air/
-├── backend/    # Python FastAPI service (AQI fallback chain + Gemini advice)
+├── backend/    # Python FastAPI service (AQI fallback chain + Groq/OpenRouter advice)
 └── frontend/   # React + Vite + Tailwind CSS client
 ```
 
@@ -14,7 +14,7 @@ Urban_Air/
 
 - Python 3.11+
 - Node.js 20+
-- API keys (optional): OpenAQ, WAQI/AQICN, Google Gemini
+- API keys (optional): OpenAQ, WAQI/AQICN, Groq, OpenRouter
 
 ## Local setup
 
@@ -22,11 +22,28 @@ _Coming in a later phase._
 
 ## Environment variables
 
-_Coming in a later phase._
+Copy `backend/.env.example` to `backend/.env` and fill in the keys you have.
+Every key is optional: the service degrades gracefully when one is missing.
+
+| Variable | Purpose | Default |
+| -------- | ------- | ------- |
+| `OPENAQ_API_KEY` | OpenAQ v3 (primary AQI) | unset |
+| `WAQI_TOKEN` | WAQI/AQICN (AQI fallback) | unset |
+| `GROQ_API_KEY` | Groq (primary LLM) | unset |
+| `GROQ_MODEL` | Groq model | `openai/gpt-oss-120b` |
+| `OPENROUTER_API_KEY` | OpenRouter (LLM fallback) | unset |
+| `LLM_TIMEOUT_SECONDS` | Per-provider LLM timeout | `20` |
+| `REQUEST_TIMEOUT_SECONDS` | AQI provider timeout | `8` |
+| `ALLOWED_ORIGINS` | Comma-separated CORS origins | `http://localhost:5173` |
 
 ## Testing
 
-_Coming in a later phase._
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Tests are fully mocked and never call live providers.
 
 ## Deployment
 
@@ -42,6 +59,7 @@ _Coming in a later phase._
 | 3 | AQI fallback chain | Done |
 | 4 | Gemini advice | Done |
 | 5 | `/api/analyze` endpoint | Done |
+| 5.1 | Groq/OpenRouter advice chain | Done |
 | 6 | Frontend scaffold | Pending |
 | 7 | Intake form | Pending |
 | 8 | AQI banner + advice | Pending |

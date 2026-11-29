@@ -82,8 +82,8 @@ class ImpactJustification(BaseModel):
     why: str = Field(..., min_length=1, max_length=600)
 
 
-class Advice(BaseModel):
-    """Structured smog advice returned by Gemini (or the rule-based fallback)."""
+class SmogReport(BaseModel):
+    """Structured smog report returned by an LLM or the rule-based fallback."""
 
     summary: str = Field(..., min_length=1, max_length=1200)
     outdoor_recommendations: list[str] = Field(..., min_length=1, max_length=8)
@@ -92,13 +92,16 @@ class Advice(BaseModel):
     impact_justifications: list[ImpactJustification] = Field(..., min_length=1, max_length=8)
 
     @model_validator(mode="after")
-    def routine_planner_covers_all_slots(self) -> "Advice":
+    def routine_planner_covers_all_slots(self) -> "SmogReport":
         slots = {item.time_of_day for item in self.routine_planner}
         if slots != set(RoutineSlot):
             raise ValueError(
                 "routine_planner must include Morning, Midday, and Evening exactly once"
             )
         return self
+
+
+Advice = SmogReport
 
 
 class LocationInfo(BaseModel):
@@ -134,14 +137,16 @@ class AnalyzeMeta(BaseModel):
 
     fallback_used: bool
     attempts: list[AttemptInfo]
-    generated_by: str
-    fallback_reason: str | None = None
+    llm_attempts: list[AttemptInfo]
+    llm_fallback_used: bool
+    llm_failure_reason: str | None = None
 
 
 class AnalyzeResponse(BaseModel):
     """Full response returned by ``POST /api/analyze``."""
 
     location: LocationInfo
-    aqi: AqiInfo
-    advice: Advice
+    aqi_report: AqiInfo
+    recommendations: SmogReport
+    llm_provider: str
     meta: AnalyzeMeta
