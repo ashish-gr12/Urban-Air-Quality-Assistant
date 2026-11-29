@@ -59,6 +59,10 @@ Every key is optional: the service degrades gracefully when one is missing.
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest -q
+
+cd ..\frontend
+npm test
+npm run build
 ```
 
 Tests are fully mocked and never call live providers.
@@ -86,7 +90,7 @@ _Coming in a later phase._
 | 5 | `/api/analyze` endpoint | Done |
 | 5.1 | Groq/OpenRouter advice chain | Done |
 | 6 | Frontend scaffold | Done |
-| 7 | Intake form | Pending |
+| 7 | Intake form | Done |
 | 8 | AQI banner + advice | Pending |
 | 9 | Routine table | Pending |
 | 10 | Deployment docs | Pending |

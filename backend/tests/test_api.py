@@ -23,7 +23,7 @@ PAYLOAD = {
     "city": "Delhi",
     "lat": 28.6139,
     "lon": 77.2090,
-    "persona": "student",
+    "persona": "daily_commuter",
     "has_purifier": True,
     "cooking_fuel": "lpg",
     "sensitive_group": False,

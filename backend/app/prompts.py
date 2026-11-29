@@ -42,6 +42,8 @@ LIVE AIR QUALITY
 
 USER PROFILE
 - Lifestyle persona: {request.persona.value}
+- Main outdoor window: {request.outdoor_window.value if request.outdoor_window else "not specified"}
+- Cross-ventilation at home: {"yes" if request.cross_ventilation else "no"}
 - Has an indoor air purifier: {"yes" if request.has_purifier else "no"}
 - Primary cooking fuel: {request.cooking_fuel.value}
 - In a sensitive group (child, elderly, pregnant, asthma/heart/lung condition): {"yes" if request.sensitive_group else "no"}

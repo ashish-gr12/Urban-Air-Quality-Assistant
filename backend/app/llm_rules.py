@@ -14,7 +14,7 @@ from .models import (
 from .naqi import AqiCategory, NaqiResult
 from .services.aqi_providers import AqiReading
 
-SOLID_FUELS = {CookingFuel.wood, CookingFuel.coal, CookingFuel.kerosene}
+SOLID_FUELS = {CookingFuel.wood, CookingFuel.coal, CookingFuel.kerosene, CookingFuel.biomass}
 
 _OUTDOOR_BY_CATEGORY: dict[AqiCategory, list[str]] = {
     AqiCategory.good: [
@@ -44,13 +44,10 @@ _OUTDOOR_BY_CATEGORY: dict[AqiCategory, list[str]] = {
 }
 
 _PERSONA_NOTES: dict[Persona, str] = {
-    Persona.student: "Students: prefer the school bus or carpool and skip outdoor sports today.",
-    Persona.office_worker: "Office workers: mask up for the commute and keep office windows closed.",
-    Persona.parent: "Parents: keep children indoors and avoid outdoor play during smog peaks.",
-    Persona.senior: "Seniors: limit outdoor time and keep medicines within reach.",
-    Persona.fitness_enthusiast: "Fitness enthusiasts: move workouts indoors; high breathing rates raise exposure.",
-    Persona.outdoor_worker: "Outdoor workers: take breaks in filtered air and use an N95 during shifts.",
-    Persona.other: "Plan essential outdoor trips for when the air is least polluted.",
+    Persona.daily_commuter: "Daily commuters: mask up for the commute, keep car windows closed in traffic, and avoid outdoor exertion during peaks.",
+    Persona.work_from_home: "Work-from-home users: keep one clean room sealed, ventilate briefly when air clears, and avoid indoor smoke.",
+    Persona.family_with_kids_or_elderly: "Families with kids or elderly members: keep vulnerable people indoors and avoid outdoor play during smog peaks.",
+    Persona.outdoor_worker_runner: "Outdoor workers and runners: use a fitted N95, take breaks in filtered air, and move intense exercise indoors.",
 }
 
 _SEVERITY_RANK: dict[AqiCategory, int] = {

@@ -16,13 +16,10 @@ from .naqi import AqiCategory
 class Persona(str, Enum):
     """Lifestyle personas used to tailor recommendations."""
 
-    student = "student"
-    office_worker = "office_worker"
-    parent = "parent"
-    senior = "senior"
-    fitness_enthusiast = "fitness_enthusiast"
-    outdoor_worker = "outdoor_worker"
-    other = "other"
+    daily_commuter = "daily_commuter"
+    work_from_home = "work_from_home"
+    family_with_kids_or_elderly = "family_with_kids_or_elderly"
+    outdoor_worker_runner = "outdoor_worker_runner"
 
 
 class CookingFuel(str, Enum):
@@ -34,7 +31,17 @@ class CookingFuel(str, Enum):
     wood = "wood"
     coal = "coal"
     kerosene = "kerosene"
+    biomass = "biomass"
     other = "other"
+
+
+class OutdoorWindow(str, Enum):
+    """Main daily outdoor exposure window."""
+
+    morning = "morning"
+    afternoon = "afternoon"
+    evening = "evening"
+    flexible = "flexible"
 
 
 class AnalyzeRequest(BaseModel):
@@ -48,7 +55,9 @@ class AnalyzeRequest(BaseModel):
     persona: Persona
     has_purifier: bool = False
     cooking_fuel: CookingFuel = CookingFuel.lpg
+    cross_ventilation: bool = False
     sensitive_group: bool = False
+    outdoor_window: OutdoorWindow | None = None
 
     @field_validator("city")
     @classmethod
