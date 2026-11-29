@@ -127,6 +127,14 @@ class LocationInfo(BaseModel):
     lon: float
 
 
+class LocationSuggestion(BaseModel):
+    """A location returned by the autocomplete endpoint."""
+
+    name: str
+    lat: float
+    lon: float
+
+
 class AqiInfo(BaseModel):
     """Normalized air-quality reading plus its CPCB classification."""
 

@@ -66,7 +66,7 @@ export const defaultValues = {
   sensitive_group: false,
 }
 
-export function validateIntake(values) {
+export function validateLocation(values) {
   const errors = {}
 
   if (!values.city.trim()) {
@@ -82,6 +82,15 @@ export function validateIntake(values) {
   if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
     errors.lon = 'Longitude must be between -180 and 180.'
   }
+
+  return {
+    errors,
+    isValid: Object.keys(errors).length === 0,
+  }
+}
+
+export function validateIntake(values) {
+  const { errors } = validateLocation(values)
 
   if (!PERSONAS.some((item) => item.value === values.persona)) {
     errors.persona = 'Choose a lifestyle persona.'
