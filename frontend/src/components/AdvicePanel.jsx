@@ -1,4 +1,5 @@
 import React from 'react'
+import RoutineTable from './RoutineTable.jsx'
 
 export default function AdvicePanel({ data }) {
   const { recommendations } = data
@@ -47,6 +48,8 @@ export default function AdvicePanel({ data }) {
           </ul>
         </section>
       </div>
+
+      <RoutineTable routinePlanner={recommendations.routine_planner} />
 
       <section aria-labelledby="impact-heading" className="space-y-3">
         <h3 id="impact-heading" className="text-lg font-semibold text-slate-950">
