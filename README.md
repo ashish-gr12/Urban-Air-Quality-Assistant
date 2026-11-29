@@ -76,7 +76,7 @@ To smoke-test the live Groq primary and OpenRouter fallback (requires keys in
 
 ## Deployment
 
-_Coming in a later phase._
+See [docs/deployment.md](docs/deployment.md) for Render, Vercel, environment variables, CORS, and post-deploy smoke checks.
 
 ## Build status
 
@@ -93,4 +93,4 @@ _Coming in a later phase._
 | 7 | Intake form | Done |
 | 8 | AQI banner + advice | Done |
 | 9 | Routine table | Done |
-| 10 | Deployment docs | Pending |
+| 10 | Deployment docs | Done |
