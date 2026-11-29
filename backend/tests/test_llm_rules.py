@@ -11,7 +11,7 @@ def make_request(**overrides: object) -> AnalyzeRequest:
         "city": "Delhi",
         "lat": 28.6139,
         "lon": 77.2090,
-        "persona": Persona.student,
+        "persona": Persona.daily_commuter,
         "has_purifier": True,
         "cooking_fuel": CookingFuel.lpg,
         "sensitive_group": False,

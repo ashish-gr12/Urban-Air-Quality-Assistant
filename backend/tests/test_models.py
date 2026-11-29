@@ -11,7 +11,7 @@ def valid_payload(**overrides: object) -> dict[str, object]:
         "city": "Delhi",
         "lat": 28.6139,
         "lon": 77.2090,
-        "persona": "student",
+        "persona": "daily_commuter",
         "has_purifier": True,
         "cooking_fuel": "lpg",
         "sensitive_group": False,
@@ -24,7 +24,7 @@ def test_valid_request_parses() -> None:
     request = AnalyzeRequest(**valid_payload())
 
     assert request.city == "Delhi"
-    assert request.persona is Persona.student
+    assert request.persona is Persona.daily_commuter
     assert request.cooking_fuel is CookingFuel.lpg
     assert request.has_purifier is True
 

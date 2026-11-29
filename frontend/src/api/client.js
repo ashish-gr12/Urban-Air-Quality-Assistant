@@ -13,6 +13,16 @@ export class ApiError extends Error {
 async function request(path, options = {}) {
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS)
+  const externalSignal = options.signal
+
+  const abortFromExternal = () => controller.abort()
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort()
+    } else {
+      externalSignal.addEventListener('abort', abortFromExternal, { once: true })
+    }
+  }
 
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -30,10 +40,16 @@ async function request(path, options = {}) {
       : await response.text()
 
     if (!response.ok) {
-      const detail = typeof body === 'object' && body !== null ? body.detail : body
+      const rawDetail = typeof body === 'object' && body !== null ? body.detail : body
+      const detail = Array.isArray(rawDetail)
+        ? rawDetail
+            .map((item) => (typeof item === 'string' ? item : item?.msg || item?.message))
+            .filter(Boolean)
+            .join('; ')
+        : rawDetail
       throw new ApiError(
-        typeof detail === 'string' ? detail : `Request failed with status ${response.status}`,
-        { status: response.status, detail },
+        typeof detail === 'string' && detail ? detail : `Request failed with status ${response.status}`,
+        { status: response.status, detail: rawDetail },
       )
     }
 
@@ -48,6 +64,9 @@ async function request(path, options = {}) {
     throw new ApiError('Unable to reach the air-quality service.', { detail: error.message })
   } finally {
     window.clearTimeout(timeoutId)
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', abortFromExternal)
+    }
   }
 }
 
@@ -59,9 +78,10 @@ export async function getHealth() {
   return request('/health')
 }
 
-export async function analyzeAirQuality(payload) {
+export async function analyzeAirQuality(payload, options = {}) {
   return request('/api/analyze', {
     method: 'POST',
     body: JSON.stringify(payload),
+    signal: options.signal,
   })
 }
