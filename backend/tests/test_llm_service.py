@@ -103,7 +103,15 @@ def test_groq_success_is_primary() -> None:
 
     call = groq.completions.calls[0]
     assert call["model"] == "openai/gpt-oss-120b"
-    assert call["response_format"] == {"type": "json_object"}
+    assert call["response_format"] == {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "smog_report",
+            "strict": True,
+            "schema": SmogReport.model_json_schema(),
+        },
+    }
+    assert call["reasoning_effort"] == "low"
     assert call["messages"][-1] == {"role": "user", "content": "prompt"}
 
 
@@ -119,6 +127,7 @@ def test_groq_rate_limit_falls_back_to_openrouter() -> None:
     assert result == sample_report()
     assert attempts == [
         AttemptInfo(provider="groq", status="failed", detail="HTTP 429"),
+        AttemptInfo(provider="groq-qwen", status="failed", detail="HTTP 429"),
         AttemptInfo(provider="openrouter", status="ok"),
     ]
     assert openrouter.completions.calls[0]["model"] == "openrouter/free"
@@ -178,8 +187,39 @@ def test_missing_groq_key_is_skipped() -> None:
     assert provider == "openrouter"
     assert attempts == [
         AttemptInfo(provider="groq", status="skipped", detail="not configured"),
+        AttemptInfo(provider="groq-qwen", status="skipped", detail="not configured"),
         AttemptInfo(provider="openrouter", status="ok"),
     ]
+
+
+def test_openrouter_uses_json_object_with_max_tokens() -> None:
+    groq = FakeClient(error=FakeStatusError(503))
+    openrouter = FakeClient(content=sample_report().model_dump_json())
+
+    _, provider, attempts, _ = llm_service.generate_smog_report_detailed(
+        "prompt", settings=make_settings(), clients={"groq": groq, "openrouter": openrouter}
+    )
+
+    assert provider == "openrouter"
+    assert attempts[-1] == AttemptInfo(provider="openrouter", status="ok")
+    call = openrouter.completions.calls[0]
+    assert call["response_format"] == {"type": "json_object"}
+    assert call["max_tokens"] == 900
+    assert "reasoning_effort" not in call
+
+
+def test_openrouter_strips_markdown_fence() -> None:
+    fenced = "```json\n" + sample_report().model_dump_json() + "\n```"
+    groq = FakeClient(error=FakeStatusError(503))
+    openrouter = FakeClient(content=fenced)
+
+    report, provider, _, cached = llm_service.generate_smog_report_detailed(
+        "prompt", settings=make_settings(), clients={"groq": groq, "openrouter": openrouter}
+    )
+
+    assert provider == "openrouter"
+    assert cached is False
+    assert report == sample_report()
 
 
 def test_all_providers_fail_raises_with_attempts() -> None:
@@ -193,6 +233,7 @@ def test_all_providers_fail_raises_with_attempts() -> None:
 
     assert excinfo.value.attempts == [
         AttemptInfo(provider="groq", status="failed", detail="HTTP 503"),
+        AttemptInfo(provider="groq-qwen", status="failed", detail="HTTP 503"),
         AttemptInfo(provider="openrouter", status="failed", detail="HTTP 500"),
     ]
     assert "All LLM providers failed" in str(excinfo.value)
@@ -207,6 +248,7 @@ def test_both_keys_missing_raises() -> None:
 
     assert excinfo.value.attempts == [
         AttemptInfo(provider="groq", status="skipped", detail="not configured"),
+        AttemptInfo(provider="groq-qwen", status="skipped", detail="not configured"),
         AttemptInfo(provider="openrouter", status="skipped", detail="not configured"),
     ]
 
@@ -258,4 +300,5 @@ def test_default_clients_use_openrouter_base_url(monkeypatch: pytest.MonkeyPatch
     assert provider == "openrouter"
     assert created[0]["base_url"] == "https://openrouter.ai/api/v1"
     assert created[0]["api_key"] == "openrouter-key"
+    assert created[0]["timeout"] == 10.0
 
