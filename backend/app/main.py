@@ -1,8 +1,11 @@
 """FastAPI application entrypoint."""
 
+import asyncio
+
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import llm_rules, llm_service
 from .config import get_settings
 from .models import (
     AnalyzeMeta,
@@ -13,7 +16,8 @@ from .models import (
     LocationInfo,
 )
 from .naqi import classify_pm25
-from .services import aqi_providers, gemini
+from .prompts import build_smog_report_prompt
+from .services import aqi_providers
 
 
 def create_app() -> FastAPI:
@@ -65,7 +69,18 @@ def create_app() -> FastAPI:
 
         reading = fetched.reading
         naqi = classify_pm25(reading.pm25)
-        advice_result = await gemini.generate_advice(request, reading, naqi)
+        prompt = build_smog_report_prompt(request, reading, naqi)
+
+        llm_failure_reason: str | None = None
+        try:
+            report, llm_provider, llm_attempts = await asyncio.to_thread(
+                llm_service.generate_smog_report_detailed, prompt
+            )
+        except llm_service.AllLLMProvidersFailedError as exc:
+            report = llm_rules.build_rule_based_advice(request, reading, naqi)
+            llm_provider = "rule-based"
+            llm_attempts = exc.attempts
+            llm_failure_reason = str(exc)
 
         return AnalyzeResponse(
             location=LocationInfo(
@@ -73,7 +88,7 @@ def create_app() -> FastAPI:
                 lat=request.lat,
                 lon=request.lon,
             ),
-            aqi=AqiInfo(
+            aqi_report=AqiInfo(
                 pm25=reading.pm25,
                 naqi=naqi.index,
                 category=naqi.category,
@@ -82,7 +97,8 @@ def create_app() -> FastAPI:
                 source=reading.source,
                 source_url=reading.source_url,
             ),
-            advice=advice_result.advice,
+            recommendations=report,
+            llm_provider=llm_provider,
             meta=AnalyzeMeta(
                 fallback_used=fetched.fallback_used,
                 attempts=[
@@ -93,8 +109,9 @@ def create_app() -> FastAPI:
                     )
                     for attempt in fetched.attempts
                 ],
-                generated_by=advice_result.generated_by,
-                fallback_reason=advice_result.fallback_reason,
+                llm_attempts=llm_attempts,
+                llm_fallback_used=llm_provider != "groq",
+                llm_failure_reason=llm_failure_reason,
             ),
         )
 

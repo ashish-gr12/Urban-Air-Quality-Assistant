@@ -1,4 +1,4 @@
-"""Prompt construction for the Gemini advice generator."""
+"""Prompt construction for the LLM smog report generator."""
 
 from __future__ import annotations
 
@@ -6,8 +6,22 @@ from .models import AnalyzeRequest
 from .naqi import NaqiResult
 from .services.aqi_providers import AqiReading
 
+_JSON_SCHEMA = """{
+  "summary": "string",
+  "outdoor_recommendations": ["string"],
+  "indoor_hacks": ["string"],
+  "routine_planner": [
+    {"time_of_day": "Morning", "original": "string", "swap": "string", "reason": "string"},
+    {"time_of_day": "Midday", "original": "string", "swap": "string", "reason": "string"},
+    {"time_of_day": "Evening", "original": "string", "swap": "string", "reason": "string"}
+  ],
+  "impact_justifications": [
+    {"recommendation": "string", "why": "string"}
+  ]
+}"""
 
-def build_advice_prompt(
+
+def build_smog_report_prompt(
     request: AnalyzeRequest,
     reading: AqiReading,
     naqi: NaqiResult,
@@ -41,5 +55,11 @@ INSTRUCTIONS
    "Morning", "Midday", and "Evening", each with an original routine, a smog-safe swap,
    and a short reason.
 5. impact_justifications must explain why the key recommendations reduce PM2.5 exposure.
-6. Keep language calm, clear, and free of jargon. Return only JSON matching the schema.
+6. Keep language calm, clear, and free of jargon. Return only a single JSON object
+   matching this exact schema, with no markdown fences or extra keys:
+
+{_JSON_SCHEMA}
 """
+
+
+build_advice_prompt = build_smog_report_prompt

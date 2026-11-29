@@ -26,10 +26,14 @@ class Settings(BaseSettings):
 
     openaq_api_key: str | None = None
     waqi_token: str | None = None
-    gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
+
+    groq_api_key: str | None = None
+    groq_model: str = "openai/gpt-oss-120b"
+    openrouter_api_key: str | None = None
+    openrouter_model: str = "openrouter/free"
 
     request_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
+    llm_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
 
     # Comma-separated list, e.g. "http://localhost:5173,https://app.example.com"
     allowed_origins: str = "http://localhost:5173"
