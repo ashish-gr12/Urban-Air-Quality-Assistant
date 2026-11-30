@@ -17,7 +17,6 @@ from .models import (
     LocationResult,
 )
 from .naqi import classify_pm25
-from . import locations
 from .prompts import build_smog_report_prompt
 from .services import aqi_providers, geocoding
 

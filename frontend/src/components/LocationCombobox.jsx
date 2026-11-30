@@ -6,24 +6,19 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
-  const skipNextFetchRef = useRef(false)
+  const skipFetchForRef = useRef(null)
   const listboxId = `${id}-listbox`
+  const queryActive = value.trim().length >= 2
 
   useEffect(() => {
-    if (skipNextFetchRef.current) {
-      skipNextFetchRef.current = false
-      setSuggestions([])
-      setOpen(false)
-      setActiveIndex(-1)
-      return
+    if (skipFetchForRef.current !== null) {
+      const skippedValue = skipFetchForRef.current
+      skipFetchForRef.current = null
+      if (value === skippedValue) return
     }
 
     const query = value.trim()
-    if (query.length < 2) {
-      setSuggestions([])
-      setOpen(false)
-      return
-    }
+    if (query.length < 2) return
 
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
@@ -54,7 +49,8 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
   }, [value])
 
   function selectSuggestion(suggestion) {
-    skipNextFetchRef.current = true
+    skipFetchForRef.current = suggestion.city || suggestion.label || value
+    setSuggestions([])
     setOpen(false)
     setActiveIndex(-1)
     onSelect(suggestion)
@@ -99,20 +95,28 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
         value={value}
         disabled={disabled}
         onChange={(event) => {
-          onChange(event.target.value)
-          setOpen(true)
+          const next = event.target.value
+          onChange(next)
+          if (next.trim().length < 2) {
+            setSuggestions([])
+            setOpen(false)
+            setActiveIndex(-1)
+            setLoading(false)
+          } else {
+            setOpen(true)
+          }
         }}
         onKeyDown={handleKeyDown}
         onBlur={() => window.setTimeout(() => setOpen(false), 100)}
         className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
         autoComplete="off"
       />
-      {loading && (
+      {loading && queryActive && (
         <p className="text-xs text-slate-500" aria-live="polite">
           Searching locations...
         </p>
       )}
-      {open && suggestions.length > 0 && (
+      {open && queryActive && suggestions.length > 0 && (
         <ul
           id={listboxId}
           role="listbox"
@@ -142,7 +146,7 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
           ))}
         </ul>
       )}
-      {open && !loading && suggestions.length === 0 && value.trim().length >= 2 && (
+      {open && queryActive && !loading && suggestions.length === 0 && (
         <p className="text-xs text-slate-500" role="status">
           No matching locations. Enter city and coordinates manually.
         </p>
