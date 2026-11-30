@@ -1,12 +1,14 @@
 """FastAPI application entrypoint."""
 
 import asyncio
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import llm_rules, llm_service
 from .config import get_settings
+from .middleware import SecurityHeadersMiddleware
 from .models import (
     AnalyzeMeta,
     AnalyzeRequest,
@@ -18,10 +20,12 @@ from .models import (
 )
 from .naqi import classify_pm25
 from .prompts import build_smog_report_prompt
+from .rate_limit import SlidingWindowRateLimiter, enforce_analyze_rate_limit
 from .services import aqi_providers, geocoding
 
 
 def create_app() -> FastAPI:
+    """Create and configure the FastAPI application."""
     settings = get_settings()
 
     app = FastAPI(
@@ -30,12 +34,18 @@ def create_app() -> FastAPI:
         description="Live air quality analysis with personalized smog-safe advice.",
     )
 
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type"],
+    )
+
+    app.state.analyze_rate_limiter = SlidingWindowRateLimiter(
+        limit=settings.analyze_rate_limit_requests,
+        window_seconds=settings.analyze_rate_limit_window_seconds,
     )
 
     @app.get("/health", tags=["meta"], summary="Service health check")
@@ -54,9 +64,9 @@ def create_app() -> FastAPI:
         summary="Search worldwide locations for intake autocomplete",
     )
     async def search_locations(
-        q: str = Query(default="", max_length=120),
-        country: str | None = Query(default="IN", max_length=2),
-        limit: int = Query(default=8, ge=1, le=20),
+        q: Annotated[str, Query(max_length=120)] = "",
+        country: Annotated[str | None, Query(max_length=2)] = "IN",
+        limit: Annotated[int, Query(ge=1, le=20)] = 8,
     ) -> list[LocationResult]:
         if len(q.strip()) < 2:
             return []
@@ -72,7 +82,10 @@ def create_app() -> FastAPI:
         tags=["analysis"],
         summary="Analyze air quality and generate smog-safe advice",
     )
-    async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
+    async def analyze(
+        request: AnalyzeRequest,
+        _rate_limit: None = Depends(enforce_analyze_rate_limit),
+    ) -> AnalyzeResponse:
         try:
             fetched = await aqi_providers.fetch_aqi_with_fallback(
                 request.city, request.lat, request.lon

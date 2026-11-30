@@ -66,6 +66,7 @@ class NaqiResult:
 
     @property
     def category_label(self) -> str:
+        """Return the category label."""
         return self.category.value
 
 
@@ -82,7 +83,6 @@ def _validate_concentration(pm25: float) -> float:
 
 def pm25_to_naqi(pm25: float) -> int:
     """Convert a PM2.5 concentration (ug/m3) to a CPCB NAQI sub-index (0-500)."""
-
     value = _validate_concentration(pm25)
 
     if value >= NAQI_MAX:
@@ -101,7 +101,6 @@ def pm25_to_naqi(pm25: float) -> int:
 
 def naqi_category(index: int) -> AqiCategory:
     """Map a NAQI index to its CPCB category."""
-
     if isinstance(index, bool) or not isinstance(index, (int, float)):
         raise TypeError("index must be a number")
     if not math.isfinite(float(index)):
@@ -117,7 +116,6 @@ def naqi_category(index: int) -> AqiCategory:
 
 def classify_pm25(pm25: float) -> NaqiResult:
     """Return the full NAQI classification for a PM2.5 concentration."""
-
     value = _validate_concentration(pm25)
     index = pm25_to_naqi(value)
     return NaqiResult(pm25=round(value, 2), index=index, category=naqi_category(index))

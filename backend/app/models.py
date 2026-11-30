@@ -62,6 +62,7 @@ class AnalyzeRequest(BaseModel):
     @field_validator("city")
     @classmethod
     def city_must_not_be_blank(cls, value: str) -> str:
+        """Validate that the city is not blank."""
         if not value.strip():
             raise ValueError("city must not be blank")
         return value
@@ -108,15 +109,13 @@ class SmogReport(BaseModel):
 
     @model_validator(mode="after")
     def routine_planner_covers_all_slots(self) -> "SmogReport":
+        """Validate that all routine slots are covered."""
         slots = {item.time_of_day for item in self.routine_planner}
         if slots != set(RoutineSlot):
             raise ValueError(
                 "routine_planner must include Morning, Midday, and Evening exactly once"
             )
         return self
-
-
-Advice = SmogReport
 
 
 class LocationInfo(BaseModel):
@@ -136,9 +135,6 @@ class LocationResult(BaseModel):
     district: str | None = None
     lat: float
     lon: float
-
-
-LocationSuggestion = LocationResult
 
 
 class AqiInfo(BaseModel):

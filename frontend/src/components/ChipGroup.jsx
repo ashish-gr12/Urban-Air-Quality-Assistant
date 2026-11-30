@@ -1,10 +1,18 @@
 import React from 'react'
 
-export default function ChipGroup({ legend, name, options, value, onChange, disabled }) {
+export default function ChipGroup({ legend, name, options, value, onChange, disabled, error }) {
+  const errorId = error ? `${name}-error` : undefined
+
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-semibold text-slate-800">{legend}</legend>
-      <div role="radiogroup" aria-label={legend} className="flex flex-wrap gap-2">
+      <div
+        role="radiogroup"
+        aria-label={legend}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={errorId}
+        className="flex flex-wrap gap-2"
+      >
         {options.map((option) => {
           const checked = value === option.value
           return (
@@ -34,6 +42,11 @@ export default function ChipGroup({ legend, name, options, value, onChange, disa
           )
         })}
       </div>
+      {error && (
+        <p id={errorId} className="text-sm font-medium text-red-700" role="alert">
+          {error}
+        </p>
+      )}
     </fieldset>
   )
 }

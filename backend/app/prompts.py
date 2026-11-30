@@ -27,7 +27,6 @@ def build_smog_report_prompt(
     naqi: NaqiResult,
 ) -> str:
     """Build a grounded, India-specific prompt for structured advice."""
-
     return f"""You are an air-quality and public-health assistant for winter smog in India.
 Create practical, non-medical guidance for one person based on the live data below.
 
@@ -62,8 +61,5 @@ INSTRUCTIONS
 7. Aim for exactly 3 concise items in outdoor_recommendations, indoor_hacks, and
    impact_justifications; keep every string under 120 characters.
 
-{_JSON_SCHEMA}
+    {_JSON_SCHEMA}
 """
-
-
-build_advice_prompt = build_smog_report_prompt

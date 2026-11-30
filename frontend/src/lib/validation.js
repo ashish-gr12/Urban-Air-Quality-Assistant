@@ -62,13 +62,15 @@ export function validateLocation(values) {
     errors.city = 'City is required.'
   }
 
-  const lat = Number(values.lat)
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+  const latInput = String(values.lat ?? '').trim()
+  const lat = Number(latInput)
+  if (!latInput || !Number.isFinite(lat) || lat < -90 || lat > 90) {
     errors.lat = 'Latitude must be between -90 and 90.'
   }
 
-  const lon = Number(values.lon)
-  if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
+  const lonInput = String(values.lon ?? '').trim()
+  const lon = Number(lonInput)
+  if (!lonInput || !Number.isFinite(lon) || lon < -180 || lon > 180) {
     errors.lon = 'Longitude must be between -180 and 180.'
   }
 

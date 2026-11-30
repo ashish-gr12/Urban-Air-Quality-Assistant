@@ -23,8 +23,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
-      - name: Run pytest
-        run: pytest -q
+      - name: Run ruff
+        run: ruff check .
+      - name: Run pytest with coverage
+        run: pytest -q --cov=app --cov-report=term-missing
 
   frontend:
     name: Frontend build

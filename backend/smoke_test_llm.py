@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 from app.config import Settings
-from app.llm_service import AllLLMProvidersFailedError, generate_smog_report, clear_llm_cache
+from app.llm_service import AllLLMProvidersFailedError, clear_llm_cache, generate_smog_report
 from app.models import AnalyzeRequest, CookingFuel, Persona, RoutineSlot, SmogReport
 from app.naqi import AqiCategory, NaqiResult
 from app.prompts import build_smog_report_prompt

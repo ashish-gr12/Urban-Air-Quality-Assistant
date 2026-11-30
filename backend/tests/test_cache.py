@@ -1,8 +1,7 @@
 """Tests for the 900-second AQI and LLM advice caches."""
 
-import time
-from typing import Any
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 

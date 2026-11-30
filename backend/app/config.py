@@ -38,13 +38,17 @@ class Settings(BaseSettings):
     # Comma-separated list, e.g. "http://localhost:5173,https://app.example.com"
     allowed_origins: str = "http://localhost:5173"
 
+    # Per-IP sliding-window limit for expensive analyze requests.
+    analyze_rate_limit_requests: int = Field(default=20, ge=1, le=1000)
+    analyze_rate_limit_window_seconds: float = Field(default=60.0, gt=0, le=3600)
+
     @property
     def cors_origins(self) -> list[str]:
+        """Return the configured CORS origins."""
         return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
 
 
 @lru_cache
 def get_settings() -> Settings:
     """Return a cached settings instance."""
-
     return Settings()

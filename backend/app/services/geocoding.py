@@ -76,7 +76,6 @@ async def fetch_locations(
     client: httpx.AsyncClient | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch and normalize Open-Meteo geocoding results."""
-
     normalized_query = query.strip()
     if len(normalized_query) < 2:
         return []
@@ -132,5 +131,4 @@ async def fetch_locations(
 
 def clear_geocoding_cache() -> None:
     """Clear the process-local geocoding cache."""
-
     _GEOCODING_CACHE.clear()

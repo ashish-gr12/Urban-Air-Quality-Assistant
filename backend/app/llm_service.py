@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 from cachetools import TTLCache
@@ -50,14 +51,29 @@ class AllLLMProvidersFailedError(RuntimeError):
     """Raised when no configured LLM provider produced a valid report."""
 
     def __init__(self, attempts: list[AttemptInfo]):
+        """Initialize the error with the provider attempts."""
         self.attempts = list(attempts)
         summary = ", ".join(f"{item.provider}={item.status}" for item in self.attempts)
         super().__init__(f"All LLM providers failed ({summary})")
 
 
+@dataclass(frozen=True)
+class _ProviderConfig:
+    """Configuration for one attempt in the LLM provider chain."""
+
+    name: str
+    base_url: str
+    model: str
+    api_key: str | None
+    timeout: float
+    reasoning_effort: str | None = None
+    response_format: Mapping[str, Any] | None = None
+    max_tokens: int | None = None
+    extra_body: Mapping[str, Any] | None = None
+
+
 def _safe_reason(exc: Exception) -> str:
     """Return a short, token-free reason for an attempt failure."""
-
     status_code = getattr(exc, "status_code", None)
     if isinstance(status_code, int):
         return f"HTTP {status_code}"
@@ -80,7 +96,6 @@ def _build_client(base_url: str, api_key: str, timeout: float) -> OpenAI:
 
 def _strip_markdown_fence(content: str) -> str:
     """Remove a surrounding Markdown code fence from an LLM response."""
-
     text = content.strip()
     if not text.startswith("```"):
         return text
@@ -178,7 +193,6 @@ def generate_smog_report_detailed(
     sensitive_group: bool = False,
 ) -> tuple[SmogReport, str, list[AttemptInfo], bool]:
     """Try each provider in order and return the report plus cache status."""
-
     resolved = settings or get_settings()
     injected = clients or {}
     key = _advice_cache_key(
@@ -199,86 +213,71 @@ def generate_smog_report_detailed(
         return report, provider, list(attempts), True
 
     providers = (
-        (
-            "groq",
-            GROQ_BASE_URL,
-            resolved.groq_model or "openai/gpt-oss-120b",
-            resolved.groq_api_key,
-            resolved.llm_timeout_seconds,
-                "low",
-                STRICT_JSON_SCHEMA,
-                None,
-                None,
-            ),
-            (
-                "groq-qwen",
-                GROQ_BASE_URL,
-                "qwen/qwen3.8-27b",
-                resolved.groq_api_key,
-                resolved.llm_timeout_seconds,
-                "none",
-                STRICT_JSON_SCHEMA,
-                None,
-                None,
-            ),
-        (
-            "openrouter",
-            OPENROUTER_BASE_URL,
-            OPENROUTER_MODEL,
-            resolved.openrouter_api_key,
-            10.0,
-            None,
-            {"type": "json_object"},
-            900,
-            {"reasoning": {"max_tokens": 128}},
+        _ProviderConfig(
+            name="groq",
+            base_url=GROQ_BASE_URL,
+            model=resolved.groq_model or "openai/gpt-oss-120b",
+            api_key=resolved.groq_api_key,
+            timeout=resolved.llm_timeout_seconds,
+            reasoning_effort="low",
+            response_format=STRICT_JSON_SCHEMA,
+        ),
+        _ProviderConfig(
+            name="groq-qwen",
+            base_url=GROQ_BASE_URL,
+            model="qwen/qwen3.8-27b",
+            api_key=resolved.groq_api_key,
+            timeout=resolved.llm_timeout_seconds,
+            reasoning_effort="none",
+            response_format=STRICT_JSON_SCHEMA,
+        ),
+        _ProviderConfig(
+            name="openrouter",
+            base_url=OPENROUTER_BASE_URL,
+            model=OPENROUTER_MODEL,
+            api_key=resolved.openrouter_api_key,
+            timeout=10.0,
+            response_format={"type": "json_object"},
+            max_tokens=900,
+            extra_body={"reasoning": {"max_tokens": 128}},
         ),
     )
 
     attempts: list[AttemptInfo] = []
-    for (
-        name,
-        base_url,
-        model,
-        api_key,
-        timeout,
-        reasoning_effort,
-        response_format,
-        max_tokens,
-        extra_body,
-    ) in providers:
-        key_value = (api_key or "").strip()
+    for provider in providers:
+        key_value = (provider.api_key or "").strip()
         if not key_value:
             attempts.append(
-                AttemptInfo(provider=name, status="skipped", detail="not configured")
+                AttemptInfo(provider=provider.name, status="skipped", detail="not configured")
             )
             continue
 
-        client = injected.get(name)
-        if client is None and name.startswith("groq"):
+        client = injected.get(provider.name)
+        if client is None and provider.name.startswith("groq"):
             client = injected.get("groq")
         if client is None:
-            client = _build_client(base_url, key_value, timeout)
+            client = _build_client(provider.base_url, key_value, provider.timeout)
 
         try:
             report = _call_provider(
                 client,
-                model,
+                provider.model,
                 prompt,
-                reasoning_effort=reasoning_effort,
-                max_tokens=max_tokens,
-                response_format=response_format,
-                extra_body=extra_body,
+                reasoning_effort=provider.reasoning_effort,
+                max_tokens=provider.max_tokens,
+                response_format=provider.response_format,
+                extra_body=provider.extra_body,
             )
         except Exception as exc:  # noqa: BLE001 - try the next provider
             attempts.append(
-                AttemptInfo(provider=name, status="failed", detail=_safe_reason(exc))
+                AttemptInfo(provider=provider.name, status="failed", detail=_safe_reason(exc))
             )
             continue
 
-        attempts.append(AttemptInfo(provider=name, status="ok"))
+        attempts.append(AttemptInfo(provider=provider.name, status="ok"))
         with _ADVICE_CACHE_LOCK:
-            _ADVICE_CACHE[key] = (report, name, list(attempts))
-        return report, name, attempts, False
+            _ADVICE_CACHE[key] = (report, provider.name, list(attempts))
+        return report, provider.name, attempts, False
 
     raise AllLLMProvidersFailedError(attempts)
 
@@ -298,7 +297,6 @@ def generate_smog_report(
     sensitive_group: bool = False,
 ) -> tuple[SmogReport, str, bool]:
     """Return a validated report, provider, and cache status."""
-
     report, provider, _, cached = generate_smog_report_detailed(
         prompt,
         settings=settings,
@@ -317,6 +315,5 @@ def generate_smog_report(
 
 def clear_llm_cache() -> None:
     """Clear the process-local LLM advice cache."""
-
     with _ADVICE_CACHE_LOCK:
         _ADVICE_CACHE.clear()
