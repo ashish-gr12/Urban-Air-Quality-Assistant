@@ -130,7 +130,7 @@ describe('IntakeForm wizard', () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
     mockSearchLocations.mockResolvedValue([
-      { name: 'Delhi', lat: 28.6139, lon: 77.209 },
+      { label: 'Delhi, New Delhi, Delhi, India', city: 'Delhi', state: 'Delhi', district: 'New Delhi', lat: 28.6139, lon: 77.209 },
     ])
 
     render(<IntakeForm onSubmit={onSubmit} isSubmitting={false} />)
@@ -151,6 +151,7 @@ describe('IntakeForm wizard', () => {
     await waitFor(() => expect(screen.getByDisplayValue('77.209')).toBeInTheDocument())
   })
 })
+
 
 
 
