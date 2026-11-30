@@ -1,4 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react'
+
+const STEP_STORAGE_KEY = 'urban-air:intake-step'
+const VALUES_STORAGE_KEY = 'urban-air:intake-values'
+
+function readStoredStep() {
+  try {
+    const value = Number(window.localStorage.getItem(STEP_STORAGE_KEY))
+    return Number.isInteger(value) && value >= 1 && value <= 3 ? value : 1
+  } catch {
+    return 1
+  }
+}
+
+function readStoredValues() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(VALUES_STORAGE_KEY) || 'null')
+    return parsed && typeof parsed === 'object'
+      ? { ...defaultValues, ...parsed }
+      : defaultValues
+  } catch {
+    return defaultValues
+  }
+}
 import { searchLocations } from '../api/client.js'
 import {
   defaultValues,
@@ -14,12 +37,29 @@ import WizardStepper from './WizardStepper.jsx'
 const STEP_LABELS = ['Location', 'Lifestyle & Exposure', 'Indoor Setup & Submit']
 
 export default function IntakeForm({ onSubmit, isSubmitting }) {
-  const [step, setStep] = useState(1)
-  const [values, setValues] = useState(defaultValues)
+  const [step, setStep] = useState(readStoredStep)
+  const [values, setValues] = useState(readStoredValues)
+  const [lastSubmittedValues, setLastSubmittedValues] = useState(null)
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
   const [presetMessage, setPresetMessage] = useState('')
   const stepHeadingRef = useRef(null)
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STEP_STORAGE_KEY, String(step))
+    } catch {
+      // Ignore storage failures; the form still works in-memory.
+    }
+  }, [step])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(VALUES_STORAGE_KEY, JSON.stringify(values))
+    } catch {
+      // Ignore storage failures; the form still works in-memory.
+    }
+  }, [values])
 
   useEffect(() => {
     stepHeadingRef.current?.focus()
@@ -45,6 +85,7 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
     setTouched({})
     setPresetMessage(`${preset.city} preset applied. Review the summary and submit.`)
     setStep(3)
+    setLastSubmittedValues(JSON.stringify(preset))
     onSubmit(toPayload(preset))
   }
 
@@ -96,13 +137,15 @@ export default function IntakeForm({ onSubmit, isSubmitting }) {
     })
 
     if (!validation.isValid) return
+    setLastSubmittedValues(JSON.stringify(nextValues))
     onSubmit(toPayload(nextValues))
   }
 
   const locationValidation = validateLocation(values)
   const canAdvance = locationValidation.isValid
   const fullValidation = validateIntake(values)
-  const canSubmit = fullValidation.isValid && !isSubmitting
+  const isDirty = lastSubmittedValues !== JSON.stringify(values)
+  const canSubmit = fullValidation.isValid && !isSubmitting && isDirty
 
   return (
     <form
