@@ -37,6 +37,5 @@ export function useAnalysis() {
   return {
     ...state,
     submit,
-    reset: () => setState({ status: 'idle', data: null, error: null }),
   }
 }

@@ -6,7 +6,6 @@ import respx
 
 from app.services.geocoding import fetch_locations
 
-
 OPEN_METEO_GEOCODING_RE = r"https://geocoding-api\.open-meteo\.com/v1/search.*$"
 
 

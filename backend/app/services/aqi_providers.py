@@ -45,6 +45,7 @@ class AllProvidersFailedError(RuntimeError):
     """Raised when every tier in the chain is skipped or fails."""
 
     def __init__(self, attempts: list["ProviderAttempt"]) -> None:
+        """Initialize with provider attempts."""
         self.attempts = list(attempts)
         summary = ", ".join(f"{a.provider}={a.status}" for a in self.attempts)
         super().__init__(f"All AQI providers failed ({summary})")
@@ -107,7 +108,6 @@ def _utc_now_iso() -> str:
 
 def _pm25_sensor_ids(location: dict[str, Any]) -> set[int]:
     """Return the sensor ids on a location that measure PM2.5."""
-
     sensor_ids: set[int] = set()
     for sensor in location.get("sensors") or []:
         parameter = sensor.get("parameter") or {}
@@ -153,7 +153,6 @@ def _configured(value: str | None) -> bool:
 
 def _safe_error(exc: Exception) -> str:
     """Return a short, token-free description of a provider failure."""
-
     if isinstance(exc, AqiProviderError):
         return str(exc)
     if isinstance(exc, httpx.TimeoutException):
@@ -172,7 +171,6 @@ async def fetch_openaq(
     settings: Settings,
 ) -> AqiReading:
     """Tier 1: nearest OpenAQ v3 station with a PM2.5 measurement."""
-
     api_key = (settings.openaq_api_key or "").strip()
     if not api_key:
         raise AqiProviderError("OPENAQ_API_KEY is not configured")
@@ -255,7 +253,6 @@ async def fetch_waqi(
     settings: Settings,
 ) -> AqiReading:
     """Tier 2: WAQI/AQICN station nearest the coordinates (CPCB network)."""
-
     token = (settings.waqi_token or "").strip()
     if not token:
         raise AqiProviderError("WAQI_TOKEN is not configured")
@@ -296,7 +293,6 @@ async def fetch_open_meteo(
     settings: Settings,
 ) -> AqiReading:
     """Tier 3: zero-key Open-Meteo Air Quality grid reading."""
-
     response = await client.get(
         OPEN_METEO_URL,
         params={
@@ -333,7 +329,6 @@ async def fetch_air_quality(
     Raises:
         AllProvidersFailedError: when every tier is skipped or fails.
     """
-
     resolved_settings = settings or get_settings()
     owns_client = client is None
     if client is None:
@@ -391,7 +386,6 @@ async def fetch_air_quality_cached(
     client: httpx.AsyncClient | None = None,
 ) -> AqiFetchResult:
     """Run the AQI chain, caching successful readings for 900 seconds."""
-
     key = _aqi_cache_key(lat, lon)
     async with _AQI_CACHE_LOCK:
         cached = _AQI_CACHE.get(key)
@@ -413,11 +407,9 @@ async def fetch_aqi_with_fallback(
     client: httpx.AsyncClient | None = None,
 ) -> AqiFetchResult:
     """Cached AQI entry point used by the API layer."""
-
     return await fetch_air_quality_cached(lat, lon, settings=settings, client=client)
 
 
 def clear_aqi_cache() -> None:
     """Clear the process-local AQI cache."""
-
     _AQI_CACHE.clear()

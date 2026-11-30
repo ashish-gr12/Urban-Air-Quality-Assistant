@@ -1,6 +1,6 @@
 import React from 'react'
 
-export default function ErrorState({ message, onRetry }) {
+export default function ErrorState({ message }) {
   return (
     <section
       role="alert"
@@ -10,15 +10,6 @@ export default function ErrorState({ message, onRetry }) {
         Analysis failed
       </p>
       <p className="mt-2 text-base leading-7">{message || 'Unknown error'}</p>
-      {onRetry && (
-        <button
-          type="button"
-          className="mt-4 min-h-11 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-900 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-          onClick={onRetry}
-        >
-          Try again
-        </button>
-      )}
     </section>
   )
 }

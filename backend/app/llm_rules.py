@@ -96,7 +96,6 @@ def build_rule_based_advice(
     naqi: NaqiResult,
 ) -> SmogReport:
     """Deterministic report used when every LLM provider is unavailable or invalid."""
-
     category = naqi.category
     rank = _SEVERITY_RANK[category]
 

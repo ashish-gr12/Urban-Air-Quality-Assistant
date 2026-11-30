@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { searchLocations } from '../api/client.js'
 
-export default function LocationCombobox({ id, value, onChange, onSelect, disabled, error }) {
+export default function LocationCombobox({ id, value, onChange, onSelect, disabled, ...inputProps }) {
   const [suggestions, setSuggestions] = useState([])
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -110,6 +110,7 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
         onBlur={() => window.setTimeout(() => setOpen(false), 100)}
         className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
         autoComplete="off"
+        {...inputProps}
       />
       {loading && queryActive && (
         <p className="text-xs text-slate-500" aria-live="polite">
@@ -120,28 +121,28 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
         <ul
           id={listboxId}
           role="listbox"
+          aria-label="Location suggestions"
           className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
         >
           {suggestions.map((suggestion, index) => (
-            <li key={`${suggestion.name}-${suggestion.lat}-${suggestion.lon}`} role="option">
-              <button
-                id={`${id}-option-${index}`}
-                type="button"
-                aria-selected={index === activeIndex}
-                className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm ${
-                  index === activeIndex
-                    ? 'bg-blue-50 text-blue-900'
-                    : 'text-slate-800 hover:bg-slate-50'
-                }`}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => selectSuggestion(suggestion)}
-              >
-                <span>{suggestion.label || suggestion.city}</span>
-                <span className="text-xs text-slate-500">
-                  {suggestion.city}
-                  {suggestion.state ? `, ${suggestion.state}` : ''}
-                </span>
-              </button>
+            <li
+              key={`${suggestion.city}-${suggestion.lat}-${suggestion.lon}`}
+              id={`${id}-option-${index}`}
+              role="option"
+              aria-selected={index === activeIndex}
+              className={`flex cursor-pointer items-center justify-between px-3 py-2 text-left text-sm ${
+                index === activeIndex
+                  ? 'bg-blue-50 text-blue-900'
+                  : 'text-slate-800 hover:bg-slate-50'
+              }`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => selectSuggestion(suggestion)}
+            >
+              <span>{suggestion.label || suggestion.city}</span>
+              <span className="text-xs text-slate-500">
+                {suggestion.city}
+                {suggestion.state ? `, ${suggestion.state}` : ''}
+              </span>
             </li>
           ))}
         </ul>
@@ -149,11 +150,6 @@ export default function LocationCombobox({ id, value, onChange, onSelect, disabl
       {open && queryActive && !loading && suggestions.length === 0 && (
         <p className="text-xs text-slate-500" role="status">
           No matching locations. Enter city and coordinates manually.
-        </p>
-      )}
-      {error && (
-        <p className="text-sm font-medium text-red-700" role="alert">
-          {error}
         </p>
       )}
     </div>

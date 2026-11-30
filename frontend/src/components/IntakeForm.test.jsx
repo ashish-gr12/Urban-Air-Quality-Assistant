@@ -126,6 +126,33 @@ describe('IntakeForm wizard', () => {
     })
   })
 
+  it('auto-resolves coordinates from the city when submitting without them', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    mockSearchLocations.mockResolvedValue([
+      { label: 'Delhi, India', city: 'Delhi', state: 'Delhi', lat: 28.6139, lon: 77.209 },
+    ])
+
+    render(<IntakeForm onSubmit={onSubmit} isSubmitting={false} />)
+
+    await user.type(screen.getByRole('combobox', { name: /city/i }), 'Delhi')
+    fireEvent.submit(screen.getByRole('form'))
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({
+        city: 'Delhi',
+        lat: 28.6139,
+        lon: 77.209,
+        persona: 'daily_commuter',
+        has_purifier: false,
+        cooking_fuel: 'lpg',
+        cross_ventilation: false,
+        sensitive_group: false,
+        outdoor_window: 'morning',
+      })
+    })
+  })
+
   it('searches locations and fills coordinates from a suggestion', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()

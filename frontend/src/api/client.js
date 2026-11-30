@@ -74,10 +74,6 @@ export function getApiBaseUrl() {
   return API_BASE_URL
 }
 
-export async function getHealth() {
-  return request('/health')
-}
-
 export async function searchLocations(query, options = {}) {
   const trimmed = query.trim()
   if (!trimmed) return []
